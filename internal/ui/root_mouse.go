@@ -5,6 +5,7 @@ import (
 
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
 	"github.com/sorokin-vladimir/tele/internal/ui/keys"
+	"github.com/sorokin-vladimir/tele/internal/ui/layout"
 	"github.com/sorokin-vladimir/tele/internal/ui/screens"
 )
 
@@ -70,6 +71,23 @@ func (m RootModel) handleMouse(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// defaultWheelStep is how many lines one wheel notch scrolls the message view
+// when ui.mouse_scroll_lines names nothing.
+const defaultWheelStep = 3
+
+// wheelApply applies action to a pane step times, returning the moved pane and
+// every command the steps returned, batched so a fetch owed by an earlier
+// step is not lost to a later one.
+func wheelApply[P layout.Pane](p P, action keys.Action, step int) (P, tea.Cmd) {
+	cmds := make([]tea.Cmd, 0, step)
+	for i := 0; i < step; i++ {
+		next, cmd := p.Update(keys.ActionMsg{Action: action})
+		p = next.(P)
+		cmds = append(cmds, cmd)
+	}
+	return p, tea.Batch(cmds...)
+}
+
 // handleMouseWheel scrolls the pane under the cursor by reusing the existing
 // up/down key actions, independent of which pane holds keyboard focus.
 func (m RootModel) handleMouseWheel(mo tea.Mouse) (tea.Model, tea.Cmd) {
@@ -87,26 +105,26 @@ func (m RootModel) handleMouseWheel(mo tea.Mouse) (tea.Model, tea.Cmd) {
 	case regionChatList:
 		if m.forum != nil {
 			// A forum's topic list fills the pane (#275).
-			newPane, cmd := m.forum.Update(keys.ActionMsg{Action: action})
-			m.forum = newPane.(*screens.TopicListModel)
+			pane, cmd := m.forum.Update(keys.ActionMsg{Action: action})
+			m.forum = pane.(*screens.TopicListModel)
 			m.syncTopicListWindow()
 			return m, cmd
 		}
-		newPane, cmd := m.chatList.Update(keys.ActionMsg{Action: action})
-		m.chatList = newPane.(*screens.ChatListModel)
+		pane, cmd := m.chatList.Update(keys.ActionMsg{Action: action})
+		m.chatList = pane.(*screens.ChatListModel)
 		// The wheel moves the cursor as surely as a key does, so it has to ask
 		// for the next window just the same.
 		m.syncChatListWindow()
 		return m, cmd
 	case regionMessages:
-		newPane, cmd := m.chat.Update(keys.ActionMsg{Action: action})
-		m.chat = newPane.(*screens.ChatModel)
+		pane, cmd := wheelApply(m.chat, action, m.wheelStep)
+		m.chat = pane
 		m.showNewCount()
 		return m, tea.Batch(cmd, m.markReadCmd())
 	case regionFolders:
 		if m.folderBar != nil {
-			newPane, cmd := m.folderBar.Update(keys.ActionMsg{Action: action})
-			m.folderBar = newPane.(*screens.FoldersModel)
+			pane, cmd := m.folderBar.Update(keys.ActionMsg{Action: action})
+			m.folderBar = pane.(*screens.FoldersModel)
 			return m, cmd
 		}
 	}

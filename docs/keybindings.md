@@ -36,6 +36,7 @@ A quit you rebind works there only if it uses `ctrl` or `alt`.
 
 A forum's topics fill the chat list pane while it is open.
 The chat list keys move through them.
+A private chat with a bot that has topics is a forum too, and opens the same way, from its row or from the bot's profile.
 
 | Key       | Action                                   |
 | --------- | ---------------------------------------- |

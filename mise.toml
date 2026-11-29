@@ -7,7 +7,7 @@ lefthook = "2.2.3"
 "aqua:jdx/jactionlint" = "2.6.0"
 "aqua:betterleaks/betterleaks" = "1.10.1"
 "aqua:crate-ci/typos" = "1.52.2"
-"github:agent-sh/agnix" = "0.61.0"
+"github:agent-sh/agnix" = "0.62.0"
 
 [tasks.dev]
 description = "Run tele (dev config: .config/tele/config.yml)"

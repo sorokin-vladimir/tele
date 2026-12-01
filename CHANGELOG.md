@@ -17,6 +17,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 - A notice that asks a question, such as the offer to keep `tele` running as a
   service, is answered by `н` and `т` on the Russian layout, as by `y` and
   `n` (#357).
+- A chat whose newest message was deleted while it was open, with nothing
+  unread, lost its oldest loaded message each time a new one arrived (#387).
 
 ## [2.1.4] - 2026-11-25
 

@@ -11,6 +11,15 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Fixed
+
+- Message metadata stays within the bubble width, keeps reaction counts whole, and measures upload and album heights correctly (#334).
+- A notice that asks a question, such as the offer to keep `tele` running as a
+  service, is answered by `н` and `т` on the Russian layout, as by `y` and
+  `n` (#357).
+
+## [2.1.4] - 2026-11-25
+
 ### Added
 
 - `cli.list_limit` sets how many rows `tele chats` and `tele topics` print as
@@ -53,9 +62,9 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
   the answer and the end of the connection arrived together, and the end
   sometimes won. `tele send` could say it failed after the message was
   sent.
-- A notice that asks a question, such as the offer to keep `tele` running as a
-  service, is answered by `н` and `т` on the Russian layout, as by `y` and
-  `n` (#357).
+- A window moved while its history was still loading, such as scrolling up
+  right after jumping to a message, is filled once that load ends. Before,
+  the move was dropped and nothing more loaded until the next scroll.
 
 ## [2.1.3] - 2026-11-13
 

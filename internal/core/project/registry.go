@@ -200,10 +200,12 @@ func (g *Registry) rebuild(id SubID) []Delta {
 		// user reads: the window would walk forward and drop the messages above
 		// out from under them. The window pins on the first rebuild that resolves
 		// an anchor, so a window opened before its history arrived pins once the
-		// backfill lands. It pins again when the pinned message is deleted: the
-		// anchor then resolves afresh, to the newest message when nothing is
-		// unread, and without a new pin every arrival would move it and push the
-		// oldest messages out of the window.
+		// backfill lands. It pins again when the pinned message is no longer
+		// stored (deleted, moved to another topic, or dropped by a tail reload or
+		// the store cap): the anchor then resolves afresh, to the first unread
+		// message or to the newest when nothing is unread, and without a new pin
+		// every arrival would move it and push the oldest messages out of the
+		// window.
 		if w.Anchor.Kind == AnchorFirstUnread && next.AnchorMsgID != 0 && next.AnchorMsgID != w.Anchor.MsgID {
 			w.Anchor.MsgID = next.AnchorMsgID
 			s.window = w

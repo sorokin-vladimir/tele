@@ -14,6 +14,9 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 ### Fixed
 
 - Message metadata stays within the bubble width, keeps reaction counts whole, and measures upload and album heights correctly (#334).
+- A notice that asks a question, such as the offer to keep `tele` running as a
+  service, is answered by `н` and `т` on the Russian layout, as by `y` and
+  `n` (#357).
 
 ## [2.1.4] - 2026-11-25
 

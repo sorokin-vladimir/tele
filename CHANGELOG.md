@@ -19,6 +19,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
   `n` (#357).
 - A chat whose newest message was deleted while it was open, with nothing
   unread, lost its oldest loaded message each time a new one arrived (#387).
+- A reaction read on another client clears the unread reaction marker from
+  the chat list (#340).
 
 ## [2.1.4] - 2026-11-25
 

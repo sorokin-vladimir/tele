@@ -17,6 +17,13 @@ const indicatorChar = "┃"
 // distance (#228).
 const indicatorGap = 1
 
+// A bubble adds two borders and one padding cell on each side of its content.
+const bubbleFrameWidth = 4
+
+func (ml *MessageList) maxContentWidth() int {
+	return max(max(ml.viewWidth*3/4, 10)-bubbleFrameWidth, 4)
+}
+
 // bubbleMetrics holds the finalized geometry and border-row content for a
 // message bubble, computed once by measureBubble and consumed by the border and
 // content rendering steps.
@@ -68,15 +75,7 @@ func (ml *MessageList) measureBubble(msg domain.Message) bubbleMetrics {
 }
 
 func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverride string) bubbleMetrics {
-	maxBubbleW := ml.viewWidth * 3 / 4
-	if maxBubbleW < 10 {
-		maxBubbleW = 10
-	}
-	// border(2)+padding(2) = 4 overhead
-	maxContentW := maxBubbleW - 4
-	if maxContentW < 4 {
-		maxContentW = 4
-	}
+	maxContentW := ml.maxContentWidth()
 
 	borderFg := ml.bubbleBorderFg(msg)
 	b := lipgloss.RoundedBorder()
@@ -86,7 +85,13 @@ func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverrid
 
 	// Measure content width from text only.
 	actualW := 0
-	if msg.Text != "" {
+	switch {
+	case richContent(msg):
+		// A rich message lays out its own blocks (paragraphs, tables, …) at the
+		// budget and hugs the widest row it produces, mirroring how the text
+		// path measures msg.Text below.
+		actualW = richMessageWidth(msg.Rich, maxContentW)
+	case msg.Text != "":
 		// canvas:ok measurement only — this render is measured and thrown away,
 		// so a background would cost work per bubble and reach no cell.
 		measureStyle := lipgloss.NewStyle().Width(maxContentW)
@@ -138,7 +143,7 @@ func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverrid
 	// Measured with lipgloss.Width so wide emoji match placeholderLine's padding.
 	if msg.Media != nil {
 		if w := lipgloss.Width(placeholderFor(msg.Media)); w > actualW {
-			actualW = w
+			actualW = min(w, maxContentW)
 		}
 	}
 
@@ -208,7 +213,7 @@ func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverrid
 		innerW = tsW
 		actualW = innerW - 2
 	}
-	reactStr := buildReactStr(msg.Reactions)
+	reactStr := buildReactStr(msg.Reactions, maxContentW+2)
 	reactW := lipgloss.Width(reactStr)
 	if innerW < reactW+tsW+1 {
 		innerW = reactW + tsW + 1
@@ -231,6 +236,15 @@ func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverrid
 			actualW = innerW - 2
 		}
 	}
+
+	// Metadata shares the message body's content limit. Reserve timestamp
+	// space first, then fit whole reactions into the remaining border.
+	actualW = min(actualW, maxContentW)
+	innerW = actualW + 2
+	tsStr = TruncateText(tsStr, innerW)
+	tsW = lipgloss.Width(tsStr)
+	reactStr = buildReactStr(msg.Reactions, max(innerW-tsW, 0))
+	reactW = lipgloss.Width(reactStr)
 
 	return bubbleMetrics{
 		actualW:  actualW,
@@ -258,7 +272,9 @@ func (ml *MessageList) bubbleBorders(msg domain.Message, m bubbleMetrics) (top, 
 			if name == "" {
 				name = "?"
 			}
-			senderStyled = ml.senderNameStyle(msg.SenderID).Render(name)
+			// Reserve one leading border stroke and the spaces around the name.
+			const senderTitleInset = 3
+			senderStyled = ml.senderNameStyle(msg.SenderID).Render(TruncateText(name, m.innerW-senderTitleInset))
 		}
 		var titleStr string
 		if senderStyled != "" {
@@ -290,6 +306,8 @@ func (ml *MessageList) bubbleBorders(msg domain.Message, m bubbleMetrics) (top, 
 // placeholder (if any), then the wrapped message text.
 func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) []string {
 	actualW, innerW, b, bs := m.actualW, m.innerW, m.b, m.bs
+	rich := richContent(msg)
+	blankRow := func() string { return bs.Render(b.Left) + theme.Pad(innerW) + bs.Render(b.Right) }
 
 	// Content lines: forward header (if any), reply quote block (if reply),
 	// photo art (if any), then text.
@@ -298,8 +316,8 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 	if msg.Forward != nil {
 		sideLines = append(sideLines, renderForwardLines(msg.Forward.From, actualW, bs)...)
 		// Separate the forward header from any following content with a blank line.
-		if msg.ReplyToMsgID != 0 || msg.Text != "" || msg.Media != nil {
-			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(innerW)+bs.Render(b.Right))
+		if msg.ReplyToMsgID != 0 || msg.Text != "" || rich || msg.Media != nil {
+			sideLines = append(sideLines, blankRow())
 		}
 	}
 
@@ -313,8 +331,8 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 			snippet = firstLine(orig.Text)
 		}
 		sideLines = append(sideLines, ml.renderPreviewLines(origSenderID, name, snippet, actualW, bs)...)
-		if msg.Text != "" || msg.Media != nil {
-			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(innerW)+bs.Render(b.Right))
+		if msg.Text != "" || rich || msg.Media != nil {
+			sideLines = append(sideLines, blankRow())
 		}
 	}
 
@@ -322,7 +340,7 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 		sideLines = append(sideLines, labelLine(localMediaLabel(msg.LocalMedia), actualW, b, bs))
 		sideLines = append(sideLines, labelLine(uploadStatusLine(msg.LocalMedia, actualW), actualW, b, bs))
 		if msg.Text != "" {
-			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(innerW)+bs.Render(b.Right))
+			sideLines = append(sideLines, blankRow())
 		}
 	}
 
@@ -338,7 +356,6 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 				artLines = ml.renderer.Render(id, img, cols)
 			}
 		}
-		blankRow := bs.Render(b.Left) + theme.Pad(innerW) + bs.Render(b.Right)
 		switch {
 		case artLines != nil:
 			for _, al := range artLines {
@@ -357,7 +374,7 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 				if i == 0 {
 					sideLines = append(sideLines, placeholderLine(msg.Media, actualW, b, bs))
 				} else {
-					sideLines = append(sideLines, blankRow)
+					sideLines = append(sideLines, blankRow())
 				}
 			}
 			if overlay := ml.overlayLabelFor(msg); overlay != "" {
@@ -366,17 +383,30 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 		case msg.Media.Kind == domain.MediaVoice && msg.Document != nil &&
 			msg.Document.ID == ml.playingVoiceID:
 			// Voice currently playing: waveform with playhead + live position.
-			label := voicePlayingLabel(msg.Media, ml.voiceProgress, ml.voicePosition)
+			label := voicePlayingLabel(msg.Media, ml.voiceProgress, ml.voicePosition, actualW)
 			sideLines = append(sideLines, paintedLabelLine(label, lipgloss.Width(label), actualW, b, bs))
 		default:
 			sideLines = append(sideLines, placeholderLine(msg.Media, actualW, b, bs))
 		}
-		if msg.Text != "" {
-			sideLines = append(sideLines, blankRow)
+		if msg.Text != "" || rich {
+			sideLines = append(sideLines, blankRow())
 		}
 	}
 
-	if msg.Text != "" {
+	switch {
+	case rich:
+		// Rich-message body: blocks are laid out to the content width in
+		// richrender.go and already carry their styling; frame each row like the
+		// text path does. Block separators arrive as empty rows.
+		for _, row := range richMessageLines(msg.Rich, actualW) {
+			if row == "" {
+				sideLines = append(sideLines, blankRow())
+				continue
+			}
+			row += theme.PadTo(lipgloss.Width(row), actualW)
+			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+row+theme.Pad(1)+bs.Render(b.Right))
+		}
+	case msg.Text != "":
 		rendered := RenderEntities(msg.Text, msg.Entities)
 		// canvas:ok this style only breaks lines. The text arrives painted run by
 		// run from RenderEntities, and giving the wrapper a background would drop
@@ -385,7 +415,7 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 		wrapStyle := lipgloss.NewStyle().Width(actualW)
 		for _, part := range strings.Split(rendered, "\n") {
 			if part == "" {
-				sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(innerW)+bs.Render(b.Right))
+				sideLines = append(sideLines, blankRow())
 				continue
 			}
 			for _, wl := range strings.Split(wrapStyle.Render(part), "\n") {
@@ -394,8 +424,10 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 				sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+wl+theme.Pad(1)+bs.Render(b.Right))
 			}
 		}
-	} else if len(sideLines) == 0 {
-		sideLines = []string{bs.Render(b.Left) + theme.Pad(innerW) + bs.Render(b.Right)}
+	default:
+		if len(sideLines) == 0 {
+			sideLines = []string{blankRow()}
+		}
 	}
 
 	return sideLines
@@ -496,7 +528,9 @@ func (ml *MessageList) renderBareMedia(msg domain.Message, selected bool) []stri
 		editMark = theme.S().Timestamp.Render("edited · ")
 	}
 	tsStr := editMark + theme.S().Timestamp.Render(msg.Date.Format("15:04")) + statusStr
-	reactStr := strings.TrimSpace(buildReactStr(msg.Reactions))
+	maxContentW := ml.maxContentWidth()
+	tsStr = TruncateText(tsStr, maxContentW)
+	reactStr := buildReactStr(msg.Reactions, max(maxContentW-lipgloss.Width(tsStr)-1, 0))
 
 	// Block width: widest of the art, the meta line, and (in groups) the name.
 	blockW := cols
@@ -513,7 +547,7 @@ func (ml *MessageList) renderBareMedia(msg domain.Message, selected bool) []stri
 		if name == "" {
 			name = "?"
 		}
-		nameStr = ml.senderNameStyle(msg.SenderID).Render(name)
+		nameStr = ml.senderNameStyle(msg.SenderID).Render(TruncateText(name, maxContentW))
 		if w := lipgloss.Width(nameStr); w > blockW {
 			blockW = w
 		}
@@ -537,7 +571,7 @@ func (ml *MessageList) renderBareMedia(msg domain.Message, selected bool) []stri
 		}
 	}
 	if overlay := ml.overlayLabelFor(msg); overlay != "" {
-		lines = append(lines, pad(overlay)) // ▶ duration / GIF badge under the thumbnail
+		lines = append(lines, pad(TruncateText(overlay, blockW))) // ▶ duration / GIF badge under the thumbnail
 	}
 	fill := blockW - lipgloss.Width(reactStr) - lipgloss.Width(tsStr)
 	if fill < 0 {
@@ -657,13 +691,13 @@ func (ml *MessageList) renderGroupStack(parts []domain.Message, selected bool) [
 	framing.Photo = nil
 	framing.Document = nil
 	m := ml.measureBubble(framing)
-	// The caption wraps at its natural width (before badges or an image widen the
-	// bubble), so the rendered caption line count matches groupHeight.
-	captionW := m.actualW
+	// Use the same caption wrapping budget as groupHeightStack.
+	captionW := ml.albumContentW()
 
-	// Widen to fit the badge labels (labelLine does not truncate) and the
+	// Widen within the pane for badge labels and the
 	// downscaled preview columns of any part whose bytes are known.
 	widen := func(cols int) {
+		cols = min(cols, ml.maxContentWidth())
 		if cols > m.actualW {
 			m.actualW = cols
 			m.innerW = cols + 2
@@ -740,7 +774,7 @@ func (ml *MessageList) groupPartArt(msg domain.Message, budget int, badge string
 			al = artLines[i]
 		}
 		if i == 0 {
-			al = overlayBadgeOnArtRow(al, badge, cols)
+			al = overlayBadgeOnArtRow(al, TruncateText(badge, m.actualW), cols)
 		}
 		al += theme.PadTo(lipgloss.Width(al), m.actualW)
 		out = append(out, bs.Render(b.Left)+theme.Pad(1)+al+theme.Pad(1)+bs.Render(b.Right))

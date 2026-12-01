@@ -56,6 +56,7 @@ The same `tele` answers on the command line: you, or an AI agent you let run it,
 - **One account, many windows.**
   A second `tele` joins the running one instead of connecting again.
 - **Chats, groups, channels and forums**, with folders, replies, reactions, edits, forwards, and drafts synced with Telegram.
+- **Rich messages** render headings, lists, tables, block quotes and detail blocks with their layout intact.
 - **Photos inline** at full quality in kitty, Ghostty and iTerm2 3.7.0+, as block art everywhere else.
 - **Voice messages play in the app**, with a waveform and a moving playhead.
 - **Video, round notes (кружки) and GIFs** as inline previews.
@@ -338,6 +339,16 @@ sha256sum --ignore-missing -c checksums.txt   # macOS: shasum -a 256 --ignore-mi
 ```
 
 The first command shows that `checksums.txt` came from tele's release workflow, the second that your file matches it.
+
+Each of those files also carries a build provenance attestation, which the [GitHub CLI](https://cli.github.com/) checks without `checksums.txt`:
+
+```sh
+gh attestation verify <file> --repo sorokin-vladimir/tele \
+  --signer-workflow sorokin-vladimir/tele/.github/workflows/release.yml
+```
+
+It shows that the file was built by tele's release workflow, and from which commit.
+Releases up to 2.1.4 have no attestation: check them with the commands above.
 
 ---
 

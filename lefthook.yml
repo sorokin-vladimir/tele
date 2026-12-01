@@ -18,3 +18,19 @@ pre-commit:
       run: golangci-lint fmt ./...
     lint-run:
       run: golangci-lint run ./...
+    shellcheck:
+      glob: "*.sh"
+      run: shellcheck {staged_files}
+    actions:
+      glob: ".github/**/*.{yml,yaml}"
+      run: jactionlint
+    renovate:
+      glob: ".github/renovate.json"
+      run: mise run renovate-check
+    agents:
+      glob: "{plugins/**,.claude-plugin/**,.agnix.toml}"
+      run: mise run agents
+    typos:
+      run: typos --force-exclude {staged_files}
+    secrets:
+      run: betterleaks git --pre-commit --staged --no-banner --redact --verbose -c .betterleaks.toml .

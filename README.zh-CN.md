@@ -1,6 +1,6 @@
 # tele
 
-> 本文译自 [README.md](README.md)，对应提交 `f8de3a6`。译文与英文版不一致时，以英文版为准。本译文尚未经过母语者审校。如果发现翻译错误，欢迎[提交 issue](https://github.com/sorokin-vladimir/tele/issues)。
+> 本文译自 [README.md](README.md)，对应提交 `d855ee6`。译文与英文版不一致时，以英文版为准。本译文尚未经过母语者审校。如果发现翻译错误，欢迎[提交 issue](https://github.com/sorokin-vladimir/tele/issues)。
 
 ```
   _            _
@@ -52,6 +52,7 @@ Telegram Desktop、网页版和手机应用都是围绕鼠标设计的。如果�
 - **没有窗口也能收到通知。** `tele daemon install` 让账号从登录系统起保持在线。
 - **一个账号，多个窗口。** 第二个 `tele` 会连接到正在运行的那个，而不是重新建立连接。
 - **聊天、群组、频道和论坛**，支持文件夹、回复、反应、编辑、转发，以及与 Telegram 同步的草稿。
+- **富文本消息** 渲染标题、列表、表格、引用和详情块，并保留其布局。
 - **聊天内图片**：在 kitty、Ghostty 和 iTerm2 3.7.0+ 中以原画质显示，其他终端中显示为字符块画。
 - **语音消息在应用内播放**，带有波形和移动的播放位置。
 - **视频、圆形视频和 GIF** 在聊天中显示预览。选中的 GIF 会在原位循环播放。
@@ -317,6 +318,15 @@ sha256sum --ignore-missing -c checksums.txt   # macOS: shasum -a 256 --ignore-mi
 ```
 
 第一条命令证明 `checksums.txt` 来自 tele 的发布工作流，第二条证明你的文件与它一致。
+
+这些文件每一个还带有构建来源证明（build provenance），[GitHub CLI](https://cli.github.com/) 无需 `checksums.txt` 即可检查：
+
+```sh
+gh attestation verify <文件> --repo sorokin-vladimir/tele \
+  --signer-workflow sorokin-vladimir/tele/.github/workflows/release.yml
+```
+
+它证明该文件由 tele 的发布工作流构建，并给出构建所用的提交。2.1.4 及更早的版本没有这种证明：请用上面的命令检查它们。
 
 ---
 

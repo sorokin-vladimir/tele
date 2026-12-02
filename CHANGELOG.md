@@ -11,6 +11,12 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Security
+
+- The install script checks the binary against the release's `checksums.txt`
+  and refuses to install it on a mismatch, and checks `checksums.txt` against
+  its signature when `cosign` is installed (#342).
+
 ## [2.1.5] - 2026-12-02
 
 ### Fixed

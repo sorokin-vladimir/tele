@@ -11,6 +11,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+## [2.1.6] - 2026-12-02
+
 ### Security
 
 - The install script checks the binary against the release's `checksums.txt`

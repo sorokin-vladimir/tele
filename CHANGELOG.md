@@ -11,6 +11,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+## [2.1.5] - 2026-12-02
+
 ### Fixed
 
 - Message metadata stays within the bubble width, keeps reaction counts whole, and measures upload and album heights correctly (#334).

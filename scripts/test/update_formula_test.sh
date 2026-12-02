@@ -36,6 +36,8 @@ setup_tap() {
   git -C "$d" init -q
   git -C "$d" config user.name t
   git -C "$d" config user.email t@t
+  # A global commit.gpgsign would fail here: the test identity has no key.
+  git -C "$d" config commit.gpgsign false
   mkdir -p "$d/Formula"
   echo "old" > "$d/Formula/tele.rb"
   git -C "$d" add -A

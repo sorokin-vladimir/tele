@@ -61,6 +61,9 @@ jobs:
       - name: shellcheck
         run: mise run shellcheck
 
+      - name: script tests
+        run: mise run script-tests
+
       - name: actions
         run: mise run actions
 

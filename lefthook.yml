@@ -21,6 +21,9 @@ pre-commit:
     shellcheck:
       glob: "*.sh"
       run: shellcheck {staged_files}
+    script-tests:
+      glob: "scripts/**/*.sh"
+      run: mise run script-tests
     actions:
       glob: ".github/**/*.{yml,yaml}"
       run: jactionlint

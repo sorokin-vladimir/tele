@@ -46,8 +46,8 @@ description = "Run go vet"
 run = "go vet ./..."
 
 [tasks.check]
-description = "Full check: vet + lint (every OS) + test + vulnerabilities + shellcheck + actions + secrets + typos + agents"
-run = ["go vet ./...", "golangci-lint run ./...", { task = "lint-os" }, "go test ./...", "govulncheck ./...", { task = "shellcheck" }, { task = "actions" }, { task = "secrets" }, { task = "typos" }, { task = "agents" }]
+description = "Full check: vet + lint (every OS) + test + vulnerabilities + shellcheck + script tests + actions + secrets + typos + agents"
+run = ["go vet ./...", "golangci-lint run ./...", { task = "lint-os" }, "go test ./...", "govulncheck ./...", { task = "shellcheck" }, { task = "script-tests" }, { task = "actions" }, { task = "secrets" }, { task = "typos" }, { task = "agents" }]
 
 [tasks.vuln]
 description = "Report known vulnerabilities in the code the build calls"
@@ -56,6 +56,16 @@ run = "govulncheck ./..."
 [tasks.shellcheck]
 description = "Run ShellCheck over every tracked shell script"
 run = "git ls-files -z '*.sh' | xargs -0 shellcheck"
+
+[tasks.script-tests]
+description = "Run the shell script tests (scripts/test)"
+run = '''
+fail=0
+for t in scripts/test/*_test.sh; do
+  out=$(bash "$t" 2>&1) || { echo "FAIL: $t"; echo "$out"; fail=1; }
+done
+exit $fail
+'''
 
 [tasks.actions]
 description = "Lint the GitHub Actions workflows and composite actions"

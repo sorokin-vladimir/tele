@@ -2,6 +2,7 @@ package ui
 
 import (
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
@@ -10,6 +11,7 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/store"
 	"github.com/sorokin-vladimir/tele/internal/ui/keys"
+	"github.com/sorokin-vladimir/tele/internal/ui/layout"
 	"github.com/sorokin-vladimir/tele/internal/ui/screens"
 )
 
@@ -60,14 +62,87 @@ func TestWheel_OverMessages_ScrollsChatPane(t *testing.T) {
 	assert.True(t, ok)
 }
 
-func TestWheel_OverChatList_MovesCursorDown(t *testing.T) {
+func TestWheel_OverChatList_MovesCursorOneRow(t *testing.T) {
 	m := newSizedRoot(t, 100, 30)
 	m.focus = FocusChatList
+	m.wheelStep = 5
 	before := m.chatList.Cursor()
 	next, _ := m.Update(tea.MouseWheelMsg(tea.Mouse{X: 3, Y: 2, Button: tea.MouseWheelDown}))
 	rm := next.(RootModel)
-	assert.Equal(t, before+1, rm.chatList.Cursor())
+	assert.Equal(t, before+1, rm.chatList.Cursor(),
+		"one notch should move the cursor one row")
 }
+
+func TestWheel_OverFolders_MovesCursorOneRow(t *testing.T) {
+	m := newSizedRoot(t, 100, 30)
+	m.folderBar.SetFolders([]domain.FolderFilter{{ID: 1, Title: "Work"}, {ID: 2, Title: "Home"}, {ID: 3, Title: "Family"}})
+	m.folderBar.SetFocused(true)
+	m.wheelStep = 5
+	before := m.folderBar.Cursor()
+
+	next, _ := m.Update(tea.MouseWheelMsg(tea.Mouse{X: 2, Y: 2, Button: tea.MouseWheelDown}))
+	rm := next.(RootModel)
+
+	assert.Equal(t, before+1, rm.folderBar.Cursor())
+}
+
+func TestWheel_OverMessages_UsesTheModelsStep(t *testing.T) {
+	msgs := make([]domain.Message, 40)
+	for i := range msgs {
+		msgs[i] = domain.Message{ID: i + 1, ChatID: 1, Text: "a message", Date: time.Now()}
+	}
+
+	for _, step := range []int{1, 2, defaultWheelStep} {
+		m := newSizedRoot(t, 100, 30)
+		m.chat.SetMessages(msgs)
+		before := m.chat.ScrollInfo().Offset
+		require.Greater(t, before, step,
+			"the chat must have room above the bottom to scroll into")
+		m.wheelStep = step
+		next, _ := m.Update(tea.MouseWheelMsg(tea.Mouse{X: 40, Y: 2, Button: tea.MouseWheelUp}))
+		wheeled := next.(RootModel)
+
+		keyed := newSizedRoot(t, 100, 30)
+		keyed.chat.SetMessages(msgs)
+		for i := 0; i < step; i++ {
+			p, _ := keyed.chat.Update(keys.ActionMsg{Action: keys.ActionUp})
+			keyed.chat = p.(*screens.ChatModel)
+		}
+
+		assert.Less(t, wheeled.chat.ScrollInfo().Offset, before)
+		assert.Equal(t, keyed.chat.ScrollInfo().Offset, wheeled.chat.ScrollInfo().Offset,
+			"step %d: one notch is the same as that many up presses", step)
+	}
+}
+
+func TestWheelApply_BatchesEveryStepsCommand(t *testing.T) {
+	pane := &wheelTestPane{}
+	_, cmd := wheelApply(pane, keys.ActionUp, 3)
+	require.NotNil(t, cmd)
+	msg := cmd()
+	batch, ok := msg.(tea.BatchMsg)
+	require.True(t, ok, "expected tea.BatchMsg, got %T", msg)
+	assert.Len(t, batch, 3)
+	assert.Equal(t, 3, pane.updates)
+}
+
+type wheelTestPane struct {
+	updates int
+}
+
+func (p *wheelTestPane) Init() tea.Cmd { return nil }
+
+func (p *wheelTestPane) Update(tea.Msg) (layout.Pane, tea.Cmd) {
+	p.updates++
+	n := p.updates
+	return p, func() tea.Msg { return n }
+}
+
+func (p *wheelTestPane) View() string          { return "" }
+func (p *wheelTestPane) SetSize(int, int)      {}
+func (p *wheelTestPane) Context() keys.Context { return keys.ContextGlobal }
+func (p *wheelTestPane) Focused() bool         { return false }
+func (p *wheelTestPane) SetFocused(bool)       {}
 
 func TestClick_ChatList_OpensChatAndFocuses(t *testing.T) {
 	m := newSizedRoot(t, 100, 30)

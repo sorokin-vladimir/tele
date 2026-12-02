@@ -42,6 +42,11 @@ ui:
   # without asking.
   confirm_quit: false
 
+  # How many lines one notch of the mouse wheel scrolls the message view. The
+  # arrow keys always move one line, and the chat list and a forum's topic list
+  # move one row per notch.
+  mouse_scroll_lines: 3
+
   # Themes. Leaving this out gives the built-in tele-dark and tele-light,
   # switched by the terminal background. Name one theme to use it whatever the
   # background is, or fill the slots one at a time. Eight ported palettes ship

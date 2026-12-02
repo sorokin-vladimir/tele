@@ -11,6 +11,18 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Added
+
+- `ui.mouse_scroll_lines`: how many lines one notch of the mouse wheel scrolls
+  the message view. It defaults to 3; set it to 1 to make the wheel as fine as
+  the arrow keys or raise it to cover more ground per notch (#337).
+
+### Changed
+
+- The mouse wheel scrolls the message view three lines per notch instead of
+  one. A notch used to move exactly what an arrow key moves, which made
+  scrolling a long chat crawl (#337).
+
 ## [2.1.5] - 2026-12-02
 
 ### Fixed

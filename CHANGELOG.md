@@ -11,6 +11,12 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Security
+
+- The install script, piped from `curl` to `sh`, always downloads its helper
+  library instead of running an `install-lib.sh` it finds in the current
+  directory (#342).
+
 ## [2.1.6] - 2026-12-02
 
 ### Security

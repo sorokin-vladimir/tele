@@ -48,11 +48,20 @@ jobs:
       - name: shellcheck
         run: mise run shellcheck
 
+      - name: script tests
+        run: mise run script-tests
+
       - name: actions
         run: mise run actions
 
       - name: secrets
         run: mise run secrets
+
+      - name: typos
+        run: mise run typos
+
+      - name: agents
+        run: mise run agents
 
   # Verify the cgo-free static build and tests on the other target OSes. Audio
   # output is platform-specific (oto on macOS/Windows, PulseAudio on Linux), so

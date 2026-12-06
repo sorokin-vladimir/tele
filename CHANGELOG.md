@@ -15,6 +15,27 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 - Chat and folder titles with keycap emoji stay within their row width, leaving room for badges (#333).
 
+## [2.1.6] - 2026-12-02
+
+### Security
+
+- The install script checks the binary against the release's `checksums.txt`
+  and refuses to install it on a mismatch, and checks `checksums.txt` against
+  its signature when `cosign` is installed (#342).
+
+## [2.1.5] - 2026-12-02
+
+### Fixed
+
+- Message metadata stays within the bubble width, keeps reaction counts whole, and measures upload and album heights correctly (#334).
+- A notice that asks a question, such as the offer to keep `tele` running as a
+  service, is answered by `н` and `т` on the Russian layout, as by `y` and
+  `n` (#357).
+- A chat whose newest message was deleted while it was open, with nothing
+  unread, lost its oldest loaded message each time a new one arrived (#387).
+- A reaction read on another client clears the unread reaction marker from
+  the chat list (#340).
+
 ## [2.1.4] - 2026-11-25
 
 ### Added

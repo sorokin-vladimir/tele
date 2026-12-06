@@ -317,12 +317,12 @@ func rowBase(selected, active bool) lipgloss.Style {
 // inner cells, truncating the title to leave the indicators room.
 func rowContent(title, badge string, inner int, base lipgloss.Style, styleTitle func(string) string) string {
 	if badge == "" {
-		trunc := truncateTitle(title, inner)
+		trunc := components.TruncateText(title, inner)
 		return styleTitle(trunc) + padRow(base, inner-lipgloss.Width(trunc))
 	}
 	badgeW := lipgloss.Width(badge)
 	maxTitleW := max(inner-badgeW-1, 0)
-	truncTitle := truncateTitle(title, maxTitleW)
+	truncTitle := components.TruncateText(title, maxTitleW)
 	pad := max(inner-lipgloss.Width(truncTitle)-badgeW, 0)
 	return styleTitle(truncTitle) + padRow(base, pad) + badge
 }

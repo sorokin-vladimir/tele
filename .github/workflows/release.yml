@@ -61,11 +61,20 @@ jobs:
       - name: shellcheck
         run: mise run shellcheck
 
+      - name: script tests
+        run: mise run script-tests
+
       - name: actions
         run: mise run actions
 
       - name: secrets
         run: mise run secrets
+
+      - name: typos
+        run: mise run typos
+
+      - name: agents
+        run: mise run agents
 
   # Verify the cgo-free static build and tests on the other target OSes. Audio
   # output is platform-specific (oto on macOS/Windows, PulseAudio on Linux), so
@@ -132,10 +141,14 @@ jobs:
     needs: [checks, cross-build, bsd-build]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # contents to create the release, id-token for cosign's keyless signing.
+    # The package signing keys are secrets of this environment only.
+    environment: release
+    # contents to create the release, id-token for cosign's keyless signing and
+    # the provenance attestation, attestations to store that attestation.
     permissions:
       contents: write
       id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -150,11 +163,37 @@ jobs:
       # currently start from an empty cache every single release.
       - uses: ./.github/actions/go-build-cache
 
+      # The private keys that sign the RPMs and .apk files, written where
+      # .goreleaser.yaml looks for them. A missing secret fails the job here,
+      # before goreleaser builds anything a later step could publish.
+      - name: Write package signing keys
+        env:
+          NFPM_GPG_KEY: ${{ secrets.NFPM_GPG_KEY }}
+          NFPM_APK_KEY: ${{ secrets.NFPM_APK_KEY }}
+          NFPM_GPG_PASSPHRASE: ${{ secrets.NFPM_GPG_PASSPHRASE }}
+          NFPM_APK_PASSPHRASE: ${{ secrets.NFPM_APK_PASSPHRASE }}
+        run: |
+          for name in NFPM_GPG_KEY NFPM_APK_KEY NFPM_GPG_PASSPHRASE NFPM_APK_PASSPHRASE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${name} is not set in the release environment"
+              exit 1
+            fi
+          done
+          dir="${RUNNER_TEMP}/nfpm"
+          mkdir -m 700 "$dir"
+          printf '%s\n' "$NFPM_GPG_KEY" > "$dir/tele.gpg.asc"
+          printf '%s\n' "$NFPM_APK_KEY" > "$dir/tele.rsa"
+          chmod 600 "$dir/tele.gpg.asc" "$dir/tele.rsa"
+          {
+            echo "NFPM_GPG_KEY_FILE=$dir/tele.gpg.asc"
+            echo "NFPM_APK_KEY_FILE=$dir/tele.rsa"
+          } >> "$GITHUB_ENV"
+
       - name: Install cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Install syft (SBOM)
-        uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
 
       - name: Install snapcraft
         run: sudo snap install snapcraft --classic
@@ -187,6 +226,22 @@ jobs:
           AUR_KEY: ${{ secrets.AUR_KEY }}
           SCOOP_WINGET_TOKEN: ${{ secrets.SCOOP_WINGET_TOKEN }}
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          # Each key has its own passphrase; the names are the ones nfpm
+          # looks up for the nfpms entry "packages".
+          NFPM_PACKAGES_RPM_PASSPHRASE: ${{ secrets.NFPM_GPG_PASSPHRASE }}
+          NFPM_PACKAGES_APK_PASSPHRASE: ${{ secrets.NFPM_APK_PASSPHRASE }}
+
+      # Build provenance for every file checksums.txt lists: the binaries,
+      # archives and packages a person checks, so `gh attestation verify` works
+      # on exactly the set the cosign check covers. Runs whenever goreleaser got
+      # as far as writing checksums.txt, even if a late publisher failed. No
+      # continue-on-error: a failure turns the job red, while the steps below
+      # still run on !cancelled().
+      - name: Attest build provenance
+        if: ${{ !cancelled() && hashFiles('dist/checksums.txt') != '' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
 
       # Publish the Homebrew formula to both taps from dist/checksums.txt.
       # Independent of the winget/snap pipes; continue-on-error so the gate is

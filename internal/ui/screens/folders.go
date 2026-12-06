@@ -189,7 +189,7 @@ func (m FoldersModel) formatEntry(f domain.FolderFilter, active bool) string {
 	if nameWidth < 1 {
 		nameWidth = 1
 	}
-	name := truncateTitle(f.Title, nameWidth)
+	name := components.TruncateText(f.Title, nameWidth)
 	line := prefix + padRight(name, nameWidth)
 	if badge != "" {
 		line += " " + badge

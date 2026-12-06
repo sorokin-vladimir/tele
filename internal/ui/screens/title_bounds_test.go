@@ -7,6 +7,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/sorokin-vladimir/tele/internal/domain"
+	"github.com/sorokin-vladimir/tele/internal/ui/components"
 	"github.com/sorokin-vladimir/tele/internal/ui/theme"
 	"github.com/stretchr/testify/require"
 )
@@ -34,7 +35,7 @@ func TestFolderTitlesStayWithinRow(t *testing.T) {
 	}
 }
 
-func TestTruncateTitlePreservesWholeClusters(t *testing.T) {
+func TestSharedTitleTruncationPreservesWholeClusters(t *testing.T) {
 	for _, tc := range []struct {
 		text  string
 		width int
@@ -45,6 +46,6 @@ func TestTruncateTitlePreservesWholeClusters(t *testing.T) {
 		{"👩‍💻abc", 3, "👩‍💻…"}, {"abc", 1, "…"}, {"abc", 0, ""}, {"abc", -1, ""},
 		{"2\ufe0f\u20e3", 2, "2\ufe0f\u20e3"}, {"क्ष", 10, "क्ष"},
 	} {
-		require.Equal(t, tc.want, truncateTitle(tc.text, tc.width))
+		require.Equal(t, tc.want, components.TruncateText(tc.text, tc.width))
 	}
 }

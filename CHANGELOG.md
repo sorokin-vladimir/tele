@@ -19,6 +19,16 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
   `tele show` prints them. `Space` opens a menu with the same copies, and
   `Esc`, `Ctrl+C` or `Ctrl+Q` leaves (#361).
 
+## [2.1.6] - 2026-12-02
+
+### Security
+
+- The install script checks the binary against the release's `checksums.txt`
+  and refuses to install it on a mismatch, and checks `checksums.txt` against
+  its signature when `cosign` is installed (#342).
+
+## [2.1.5] - 2026-12-02
+
 ### Fixed
 
 - Message metadata stays within the bubble width, keeps reaction counts whole, and measures upload and album heights correctly (#334).

@@ -61,6 +61,20 @@ nfpms:
         dst: /usr/share/doc/tele/config.yml.example
       - src: ./LICENSE
         dst: /usr/share/licenses/tele/LICENSE
+    # A release signs its RPMs and .apk files with the keys whose public
+    # halves are in keys/; the release workflow writes the private keys to
+    # the files named here, and nfpm reads each key's passphrase from
+    # NFPM_PACKAGES_RPM_PASSPHRASE and NFPM_PACKAGES_APK_PASSPHRASE (the id
+    # "packages" is part of the name). A snapshot builds unsigned. A deb carries no signature:
+    # apt checks the repository's signed index, never the package.
+    rpm:
+      signature:
+        key_file: '{{ if not .IsSnapshot }}{{ .Env.NFPM_GPG_KEY_FILE }}{{ end }}'
+    apk:
+      signature:
+        key_file: '{{ if not .IsSnapshot }}{{ .Env.NFPM_APK_KEY_FILE }}{{ end }}'
+        # Installed as /etc/apk/keys/tele.rsa.pub.
+        key_name: tele
 
 checksum:
   name_template: "checksums.txt"

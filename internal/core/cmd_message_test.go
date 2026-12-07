@@ -108,6 +108,18 @@ func seedNumbered(st store.Store, n int) []int {
 	return ids
 }
 
+func TestDeleteMessages_EmptySelectionIsANoop(t *testing.T) {
+	c := &stubClient{err: &telerr.Error{Kind: telerr.Forbidden}}
+	o, st := newCmdOwner(t, c)
+	seedNumbered(st, 2)
+	key := domain.HistoryKey{ChatID: 1}
+	before := st.Messages(key)
+
+	require.NoError(t, o.DeleteMessages(context.Background(), key.ChatID, nil, true))
+	assert.Empty(t, c.deleteCalls)
+	assert.Equal(t, before, st.Messages(key))
+}
+
 func TestDeleteMessages_SendsAtMostOneHundredIDsPerCall(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

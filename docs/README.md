@@ -14,6 +14,7 @@ Installation and a quick tour live in the [root README](../README.md).
 - [Themes](themes.md): theme slots, writing your own, every color token
 - [Media](media.md): inline photos, voice playback, video, GIFs, sending files
 - [App key](app-key.md): what it is, and what to do when Telegram blocks it
+- [Signed packages](signed-packages.md): replacing a repository line added before 2.1.7
 
 ## Working on tele
 

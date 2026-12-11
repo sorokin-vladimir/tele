@@ -9,6 +9,8 @@ extend-exclude = [
 extend-ignore-re = [
   # Short commit hashes in prose, such as `ba129a5`.
   "`[0-9a-f]{7,12}`",
+  # GPG key fingerprints, ten groups of four hex digits.
+  "(?:[0-9A-F]{4}\\s+){9}[0-9A-F]{4}",
   # base64 fragments of the published app key.
   "Fragments\\s*=\\s*\\[\\]string\\{[^}]*\\}",
   # macOS pasteboard type, as in «class PNGf».

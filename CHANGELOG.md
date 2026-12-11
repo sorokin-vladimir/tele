@@ -11,6 +11,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+## [2.1.7] - 2026-12-11
+
 ### Added
 
 - On Linux, `tele` says once at start when the package manager still has a

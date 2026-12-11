@@ -216,6 +216,9 @@ const deleteBatchSize = 100
 // given. The first refusal stops the run: the refused batch and the batches
 // not yet sent come back, the ones already deleted stay deleted.
 func (o *Owner) DeleteMessages(ctx context.Context, chatID int64, msgIDs []int, revoke bool) error {
+	if len(msgIDs) == 0 {
+		return nil
+	}
 	peer, err := o.peer(chatID)
 	if err != nil {
 		return err
@@ -229,8 +232,7 @@ func (o *Owner) DeleteMessages(ctx context.Context, chatID int64, msgIDs []int, 
 		removed = append(removed, m)
 	}
 	o.state.ApplyDelete(chatID, msgIDs)
-	// A call with no ids is still made once, as it was before batching.
-	for start := 0; start == 0 || start < len(msgIDs); start += deleteBatchSize {
+	for start := 0; start < len(msgIDs); start += deleteBatchSize {
 		end := min(start+deleteBatchSize, len(msgIDs))
 		if err := o.client.DeleteMessages(ctx, peer, msgIDs[start:end], revoke); err != nil {
 			unsent := make(map[int]bool, len(msgIDs)-start)

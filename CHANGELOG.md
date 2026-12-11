@@ -25,6 +25,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 - The README sets up the apt, dnf and zypper repositories with signature
   checks, and installs the Alpine package as a signed file. Lines added by
   the README before stop working in a later release (#342).
+- Official builds are made with Go 1.26.12 and `golang.org/x/net` 0.65.0,
+  which fix GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`.
 
 ### Fixed
 

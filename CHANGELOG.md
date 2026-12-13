@@ -11,6 +11,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+## [2.1.8] - 2026-12-13
+
 ### Added
 
 - Visual mode in a chat, to copy several messages: `V` selects a range from

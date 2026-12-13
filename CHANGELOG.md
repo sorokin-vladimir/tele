@@ -11,9 +11,41 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Added
+
+- Visual mode in a chat, to copy several messages: `V` selects a range from
+  the focused message and `m` marks messages one by one. `y` copies their
+  text, oldest first, and `Y` copies them with times and names the way
+  `tele show` prints them. `Space` opens a menu with the same copies, and
+  `Esc`, `Ctrl+C` or `Ctrl+Q` leaves (#361).
+
 ### Fixed
 
 - Chat and folder titles with keycap emoji stay within their row width, leaving room for badges (#333).
+
+## [2.1.7] - 2026-12-11
+
+### Added
+
+- On Linux, `tele` says once at start when the package manager still has a
+  repository line from before the packages were signed, names the file, and
+  links `docs/signed-packages.md` for what to put in its place (#342).
+
+### Security
+
+- The install script, piped from `curl` to `sh`, always downloads its helper
+  library instead of running an `install-lib.sh` it finds in the current
+  directory (#342).
+- The README sets up the apt, dnf and zypper repositories with signature
+  checks, and installs the Alpine package as a signed file. Lines added by
+  the README before stop working in a later release (#342).
+- Official builds are made with Go 1.26.12 and `golang.org/x/net` 0.65.0,
+  which fix GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`.
+
+### Fixed
+
+- The README's openSUSE instructions put the repository file where zypper
+  reads it, `/etc/zypp/repos.d` (#342).
 
 ## [2.1.6] - 2026-12-02
 
@@ -22,6 +54,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 - The install script checks the binary against the release's `checksums.txt`
   and refuses to install it on a mismatch, and checks `checksums.txt` against
   its signature when `cosign` is installed (#342).
+- The `.rpm` and `.apk` packages are signed: the `.rpm` with the GPG key in
+  `keys/tele.asc`, the `.apk` with the RSA key in `keys/tele.rsa.pub` (#342).
 
 ## [2.1.5] - 2026-12-02
 

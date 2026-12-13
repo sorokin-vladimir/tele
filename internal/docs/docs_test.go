@@ -32,6 +32,7 @@ var translated = []string{
 	"docs/getting-started.md",
 	"docs/keybindings.md",
 	"docs/media.md",
+	"docs/signed-packages.md",
 	"docs/themes.md",
 }
 

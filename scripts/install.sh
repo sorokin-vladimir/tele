@@ -17,10 +17,17 @@
 # installed. POSIX sh: it runs under dash, busybox ash and bash alike.
 set -eu
 
-# Resolve the library whether run from a checkout or piped from curl.
-if [ -f "$(dirname "$0")/install-lib.sh" ]; then
+# Resolve the library whether run from a checkout or piped from curl. Piped,
+# $0 is the shell's own name, so the library beside it would be whatever
+# install-lib.sh sits in the current directory: only a $0 that names this
+# script may take the library from beside it.
+case "$0" in
+  install.sh | */install.sh) here="$(dirname "$0")" ;;
+  *) here="" ;;
+esac
+if [ -n "$here" ] && [ -f "$here/install-lib.sh" ]; then
   # shellcheck source=scripts/install-lib.sh
-  . "$(dirname "$0")/install-lib.sh"
+  . "$here/install-lib.sh"
 else
   lib="$(curl -fsSL "https://raw.githubusercontent.com/sorokin-vladimir/tele/main/scripts/install-lib.sh")" || {
     echo "cannot download the installer library" >&2

@@ -11,7 +11,7 @@ The English text is the original: a translation follows it and never adds to it,
 | `docs/README.md`        | `docs/ru/README.md`        | `docs/zh-CN/README.md`        |
 | `docs/<name>.md`        | `docs/ru/<name>.md`        | `docs/zh-CN/<name>.md`        |
 
-The `docs/<name>.md` row covers `app-key`, `cli`, `commands`, `configuration`, `getting-started`, `keybindings`, `media` and `themes`.
+The `docs/<name>.md` row covers `app-key`, `cli`, `commands`, `configuration`, `getting-started`, `keybindings`, `media`, `signed-packages` and `themes`.
 The documents for those working on `tele` (this one, `development.md`, `gotd-workarounds.md`, `CONTRIBUTING.md`, the changelog) stay in English, and a translation links the English one.
 
 `internal/docs` holds the tests that keep this true: every document in the list has both translations, and nothing else lives in `docs/ru` or `docs/zh-CN`.

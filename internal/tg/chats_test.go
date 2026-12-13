@@ -1,6 +1,7 @@
 package tg
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -227,6 +228,78 @@ func TestParseDialogs_SetsArchivedFlag(t *testing.T) {
 	assert.False(t, byID[8].IsArchived, "leaked pinned main dialog is not archived")
 }
 
+// The dialog list is where a chat muted elsewhere is learned at startup: the
+// dialog's notify settings must land in the store's mute flag, and say
+// whether the peer carries settings of its own at all.
+func TestParseDialogs_CarriesMuteState(t *testing.T) {
+	c := &GotdClient{}
+	dialogs := []tg.DialogClass{
+		&tg.Dialog{
+			Peer:           &tg.PeerUser{UserID: 7},
+			TopMessage:     1,
+			NotifySettings: peerSettingsMutedForever(),
+		},
+		&tg.Dialog{
+			Peer:           &tg.PeerUser{UserID: 8},
+			TopMessage:     1,
+			NotifySettings: peerSettingsUnmuted(),
+		},
+		&tg.Dialog{
+			Peer: &tg.PeerUser{UserID: 9},
+		},
+	}
+	result := &tg.MessagesDialogs{
+		Dialogs: dialogs,
+		Messages: []tg.MessageClass{
+			&tg.Message{ID: 1, Date: int(time.Now().Unix())},
+			&tg.Message{ID: 2, Date: int(time.Now().Unix())},
+			&tg.Message{ID: 3, Date: int(time.Now().Unix())},
+		},
+		Users: []tg.UserClass{
+			&tg.User{ID: 7, FirstName: "Bob", AccessHash: 1},
+			&tg.User{ID: 8, FirstName: "Ann", AccessHash: 2},
+			&tg.User{ID: 9, FirstName: "Eve", AccessHash: 3},
+		},
+	}
+	chats := c.parseDialogs(result)
+	require.Len(t, chats, 3)
+
+	byID := map[int64]domain.Chat{}
+	for _, c := range chats {
+		byID[c.ID] = c
+	}
+	assert.True(t, byID[7].IsMuted, "a muted dialog parses as muted")
+	assert.True(t, byID[7].MuteOwn, "the mute is the peer's own setting")
+	assert.False(t, byID[8].IsMuted, "an unmuted dialog parses as unmuted")
+	assert.True(t, byID[8].MuteOwn, "the peer has settings of its own, just unmuted")
+	assert.False(t, byID[9].IsMuted, "a dialog without settings is unmuted")
+	assert.False(t, byID[9].MuteOwn, "the dialog carries no settings of its own")
+}
+
+// The account's default settings for one scope are their own update:
+// settings without a mute_until mean the scope is unmuted.
+func TestMutedFromSettings_WithoutMuteUntilFollowsTheScope(t *testing.T) {
+	muted, own := mutedFromSettings(tg.PeerNotifySettings{}, time.Now())
+	assert.False(t, muted, "no mute_until: the peer is unmuted by its own settings")
+	assert.False(t, own, "no mute_until: the peer carries no mute state of its own")
+}
+
+// peerSettingsMutedForever is the notify settings of a peer muted until the
+// end of time, as Telegram stamps mute_until.
+func peerSettingsMutedForever() tg.PeerNotifySettings {
+	var s tg.PeerNotifySettings
+	s.SetMuteUntil(math.MaxInt32)
+	return s
+}
+
+// peerSettingsUnmuted is the notify settings of a peer that has settings of
+// its own and is not muted: a zero mute_until.
+func peerSettingsUnmuted() tg.PeerNotifySettings {
+	var s tg.PeerNotifySettings
+	s.SetMuteUntil(0)
+	return s
+}
+
 // mute_until is a date by Telegram's clock, so whether it has passed is judged
 // by Telegram's clock too: a local clock five minutes fast must not end a mute
 // that has a minute to run.
@@ -235,6 +308,10 @@ func TestMutedFromSettings_JudgesTheEndOfAMuteByTelegramsClock(t *testing.T) {
 	var s tg.PeerNotifySettings
 	s.SetMuteUntil(int(telegramNow.Add(time.Minute).Unix()))
 
-	assert.True(t, mutedFromSettings(s, telegramNow), "a mute with a minute to run")
-	assert.False(t, mutedFromSettings(s, telegramNow.Add(2*time.Minute)), "a mute that has run out")
+	muted, own := mutedFromSettings(s, telegramNow)
+	assert.True(t, muted, "a mute with a minute to run")
+	assert.True(t, own, "the mute is the peer's own setting")
+	expired, expiredOwn := mutedFromSettings(s, telegramNow.Add(2*time.Minute))
+	assert.False(t, expired, "a mute that has run out")
+	assert.True(t, expiredOwn, "the settings still say the peer carries its own mute state")
 }

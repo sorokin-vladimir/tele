@@ -85,20 +85,21 @@ func TestApplyMute_FlipReportsChange(t *testing.T) {
 	s, st := newState(t)
 	st.SetChat(domain.Chat{ID: 1})
 
-	chg, ok := s.ApplyMute(1, true)
+	chg, ok := s.ApplyMute(1, true, true)
 
 	require.True(t, ok)
 	assert.Equal(t, state.ChangeMute, chg.Kind)
 	assert.True(t, chg.Muted)
 	c, _ := st.GetChat(1)
 	assert.True(t, c.IsMuted)
+	assert.True(t, c.MuteOwn, "the chat carries its own notify settings")
 }
 
 func TestApplyMute_SameStateIsNoop(t *testing.T) {
 	s, st := newState(t)
-	st.SetChat(domain.Chat{ID: 1, IsMuted: true})
+	st.SetChat(domain.Chat{ID: 1, IsMuted: true, MuteOwn: true})
 
-	_, ok := s.ApplyMute(1, true)
+	_, ok := s.ApplyMute(1, true, true)
 
 	assert.False(t, ok)
 }
@@ -106,9 +107,57 @@ func TestApplyMute_SameStateIsNoop(t *testing.T) {
 func TestApplyMute_UnknownChatIsNoop(t *testing.T) {
 	s, _ := newState(t)
 
-	_, ok := s.ApplyMute(42, true)
+	_, ok := s.ApplyMute(42, true, true)
 
 	assert.False(t, ok)
+}
+
+func TestApplyMute_WithoutOwnSettingsFollowsTheScope(t *testing.T) {
+	s, st := newState(t)
+	st.SetChat(domain.Chat{ID: 1, Peer: domain.Peer{ID: 1, Type: domain.PeerChannel}})
+	st.SetNotifyScopeMute(domain.NotifyScopeBroadcasts, true)
+
+	// The mute update from another device says the peer carries no settings of
+	// its own: the chat follows the muted broadcasts scope.
+	_, ok := s.ApplyMute(1, false, false)
+
+	require.True(t, ok)
+	c, _ := st.GetChat(1)
+	assert.True(t, c.IsMuted, "the scope's mute holds")
+	assert.False(t, c.MuteOwn)
+
+	// The scope going unmuted unmutes it in turn.
+	s.ApplyNotifyScope(domain.NotifyScopeBroadcasts, false)
+	c, _ = st.GetChat(1)
+	assert.False(t, c.IsMuted, "the unmuted scope unmutes the chat")
+}
+
+func TestApplyMute_WithOwnSettingsKeepsThem(t *testing.T) {
+	s, st := newState(t)
+	st.SetChat(domain.Chat{ID: 1, Peer: domain.Peer{ID: 1, Type: domain.PeerChannel}})
+	st.SetNotifyScopeMute(domain.NotifyScopeBroadcasts, true)
+
+	_, ok := s.ApplyMute(1, false, true)
+
+	require.True(t, ok)
+	c, _ := st.GetChat(1)
+	assert.False(t, c.IsMuted, "the chat's own unmute wins over the muted scope")
+	assert.True(t, c.MuteOwn)
+}
+
+func TestApplyNotifyScope_RecomputesOnlyTheScope(t *testing.T) {
+	s, st := newState(t)
+	st.SetChat(domain.Chat{ID: 1, Peer: domain.Peer{ID: 1, Type: domain.PeerChannel}})
+	st.SetChat(domain.Chat{ID: 2, Peer: domain.Peer{ID: 2, Type: domain.PeerUser}, IsMuted: true, MuteOwn: true})
+
+	s.ApplyNotifyScope(domain.NotifyScopeBroadcasts, true)
+
+	muted, _ := st.GetChat(1)
+	assert.True(t, muted.IsMuted, "a channel without own settings follows the muted broadcasts scope")
+	assert.False(t, muted.MuteOwn)
+	own, _ := st.GetChat(2)
+	assert.True(t, own.IsMuted, "a private chat keeps its own mute")
+	assert.True(t, own.MuteOwn)
 }
 
 func TestApplyDraft_StoresAndReportsChange(t *testing.T) {

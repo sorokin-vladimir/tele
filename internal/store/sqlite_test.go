@@ -529,16 +529,27 @@ func TestSQLite_ChatStateMutators(t *testing.T) {
 	s := store.NewMemory()
 	s.SetChat(domain.Chat{ID: 1, Title: "A"})
 
-	s.SetChatMuted(1, true)
+	s.SetChatMute(1, true, true)
 	s.SetChatUnreadMark(1, true)
 	s.SetChatArchived(1, true)
 
 	c, ok := s.GetChat(1)
 	require.True(t, ok)
 	assert.True(t, c.IsMuted)
+	assert.True(t, c.MuteOwn)
 	assert.True(t, c.UnreadMark)
 	assert.True(t, c.IsArchived)
 
 	// Missing chat is a no-op, not a panic.
-	s.SetChatMuted(999, true)
+	s.SetChatMute(999, true, true)
+}
+
+func TestSQLite_NotifyScopeMuteRoundTrip(t *testing.T) {
+	s := store.NewMemory()
+
+	assert.False(t, s.NotifyScopeMute(domain.NotifyScopeChats), "an unknown scope is unmuted")
+
+	s.SetNotifyScopeMute(domain.NotifyScopeChats, true)
+	assert.True(t, s.NotifyScopeMute(domain.NotifyScopeChats))
+	assert.False(t, s.NotifyScopeMute(domain.NotifyScopeUsers), "the other scopes keep their state")
 }

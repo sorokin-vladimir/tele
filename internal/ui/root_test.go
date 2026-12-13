@@ -1418,20 +1418,22 @@ func TestRoot_EventMuteUpdate_UpdatesStoreMuteFlag(t *testing.T) {
 	setChatListWindow(m.ChatList(), st.Chats())
 
 	newM, _ := applyEvent(t, m, st, store.Event{
-		Kind:   store.EventMuteUpdate,
-		ChatID: 1,
-		Muted:  true,
+		Kind:    store.EventMuteUpdate,
+		ChatID:  1,
+		Muted:   true,
+		MuteOwn: true,
 	})
 	_ = newM.(ui.RootModel)
 
 	chat, ok := st.GetChat(1)
 	require.True(t, ok)
 	assert.True(t, chat.IsMuted)
+	assert.True(t, chat.MuteOwn)
 }
 
 func TestRoot_EventMuteUpdate_NoopWhenUnchanged(t *testing.T) {
 	st := store.NewMemory()
-	st.SetChat(domain.Chat{ID: 1, Title: "Alice", Peer: domain.Peer{ID: 1, Type: domain.PeerUser}, IsMuted: true})
+	st.SetChat(domain.Chat{ID: 1, Title: "Alice", Peer: domain.Peer{ID: 1, Type: domain.PeerUser}, IsMuted: true, MuteOwn: true})
 	m := newRoot(st, 50, false)
 	m = m.WithScreen(ui.ScreenMain)
 	setChatListWindow(m.ChatList(), st.Chats())
@@ -1440,9 +1442,10 @@ func TestRoot_EventMuteUpdate_NoopWhenUnchanged(t *testing.T) {
 	m.Chat().SetMessages([]domain.Message{{ID: 1, ChatID: 1, Text: "hi", Date: time.Now()}})
 
 	newM, cmd := applyEvent(t, m, st, store.Event{
-		Kind:   store.EventMuteUpdate,
-		ChatID: 1,
-		Muted:  true, // same as stored
+		Kind:    store.EventMuteUpdate,
+		ChatID:  1,
+		Muted:   true, // same as stored
+		MuteOwn: true,
 	})
 	_ = newM.(ui.RootModel)
 

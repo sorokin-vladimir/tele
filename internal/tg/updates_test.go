@@ -7,6 +7,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/gotd/td/telegram/updates"
 	"github.com/gotd/td/tg"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -434,6 +435,7 @@ func TestSetupDispatcher_NotifySettings_Muted_EmitsMuteEvent(t *testing.T) {
 		assert.Equal(t, store.EventMuteUpdate, evt.Kind)
 		assert.Equal(t, int64(500), evt.ChatID)
 		assert.True(t, evt.Muted)
+		assert.True(t, evt.MuteOwn, "the update is about the peer's own notify settings")
 	case <-time.After(time.Second):
 		t.Fatal("no mute event received")
 	}
@@ -456,26 +458,104 @@ func TestSetupDispatcher_NotifySettings_Unmuted_EmitsMuteEvent(t *testing.T) {
 		assert.Equal(t, store.EventMuteUpdate, evt.Kind)
 		assert.Equal(t, int64(42), evt.ChatID)
 		assert.False(t, evt.Muted)
+		assert.True(t, evt.MuteOwn, "the update is about the peer's own notify settings")
 	case <-time.After(time.Second):
 		t.Fatal("no mute event received")
 	}
 }
 
-func TestSetupDispatcher_NotifySettings_GlobalCategory_Ignored(t *testing.T) {
+func TestSetupDispatcher_NotifySettings_ScopeChange_EmitsScopeEvent(t *testing.T) {
+	tests := []struct {
+		peer  tg.NotifyPeerClass
+		scope domain.NotifyScope
+	}{
+		{&tg.NotifyUsers{}, domain.NotifyScopeUsers},
+		{&tg.NotifyChats{}, domain.NotifyScopeChats},
+		{&tg.NotifyBroadcasts{}, domain.NotifyScopeBroadcasts},
+	}
+	for _, tc := range tests {
+		dispatcher, mustDeliver, _ := newTestDispatcher(t, noSuppress)
+
+		var settings tg.PeerNotifySettings
+		settings.SetMuteUntil(2147483647)
+		upd := &tg.UpdateNotifySettings{Peer: tc.peer, NotifySettings: settings}
+		err := dispatcher.Handle(context.Background(), &tg.Updates{Updates: []tg.UpdateClass{upd}})
+		require.NoError(t, err)
+
+		select {
+		case evt := <-mustDeliver:
+			assert.Equal(t, store.EventNotifyScope, evt.Kind, "the account's default settings are their own update")
+			assert.Equal(t, tc.scope, evt.Scope)
+			assert.True(t, evt.Muted)
+			assert.Equal(t, int64(0), evt.ChatID, "the scope is not about one chat")
+		case <-time.After(time.Second):
+			t.Fatal("no scope event received")
+		}
+	}
+}
+
+func TestSetupDispatcher_NotifySettings_ScopeUnmuted_EmitsScopeEvent(t *testing.T) {
 	dispatcher, mustDeliver, _ := newTestDispatcher(t, noSuppress)
 
-	upd := &tg.UpdateNotifySettings{
-		Peer:           &tg.NotifyUsers{},
-		NotifySettings: tg.PeerNotifySettings{},
-	}
+	upd := &tg.UpdateNotifySettings{Peer: &tg.NotifyChats{}, NotifySettings: tg.PeerNotifySettings{}}
 	err := dispatcher.Handle(context.Background(), &tg.Updates{Updates: []tg.UpdateClass{upd}})
 	require.NoError(t, err)
 
 	select {
-	case <-mustDeliver:
-		t.Fatal("global category notify settings must not emit a per-chat mute event")
-	case <-time.After(100 * time.Millisecond):
-		// expected: no event
+	case evt := <-mustDeliver:
+		assert.Equal(t, store.EventNotifyScope, evt.Kind)
+		assert.Equal(t, domain.NotifyScopeChats, evt.Scope)
+		assert.False(t, evt.Muted, "the scope has no mute_until: it is unmuted")
+	case <-time.After(time.Second):
+		t.Fatal("no scope event received")
+	}
+}
+
+// Stand: the real gotd updates manager delivering a per-peer mute update the
+// way the server does (updateShort), then a message. The mute must reach the
+// store: this is the path through the engine, not just the dispatcher.
+func TestStand_MuteUpdateThenMessage(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	mustDeliver := make(chan store.Event, 32)
+	droppable := make(chan store.Event, 32)
+	dispatcher := tg.NewUpdateDispatcher()
+	setupDispatcher(&dispatcher, mustDeliver, droppable, zap.NewNop(),
+		func(int) bool { return false }, newNameCache(), time.Now)
+
+	api := &standAPI{}
+	manager := updates.New(updates.Config{Handler: dispatcher})
+	started := make(chan struct{})
+	go func() {
+		_ = manager.Run(ctx, api, 1, updates.AuthOptions{
+			OnStart: func(context.Context) { close(started) },
+		})
+	}()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("manager never started")
+	}
+
+	var settings tg.PeerNotifySettings
+	settings.SetMuteUntil(2147483647) // math.MaxInt32: muted indefinitely
+	require.NoError(t, manager.Handle(ctx, &tg.UpdateShort{
+		Update: &tg.UpdateNotifySettings{
+			Peer:           &tg.NotifyPeer{Peer: &tg.PeerChannel{ChannelID: 500}},
+			NotifySettings: settings,
+		},
+		Date: int(time.Now().Unix()),
+	}))
+
+	select {
+	case evt := <-mustDeliver:
+		assert.Equal(t, store.EventMuteUpdate, evt.Kind)
+		assert.Equal(t, int64(500), evt.ChatID)
+		assert.True(t, evt.Muted)
+		assert.True(t, evt.MuteOwn, "the update is about the peer's own notify settings")
+	case <-time.After(2 * time.Second):
+		t.Fatal("no mute event")
 	}
 }
 

@@ -11,6 +11,15 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Fixed
+
+- Notifications respect the account's default notification settings. A chat
+  muted through the account's defaults for its kind — all groups, all
+  channels, or all private chats — stayed loud unless its own notify settings
+  carried a mute of their own, because only per-chat settings were tracked.
+  A chat without settings of its own now follows the defaults, like the
+  official clients resolve them; a chat with its own keeps them.
+
 ## [2.1.8] - 2026-12-13
 
 ### Added

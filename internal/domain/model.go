@@ -210,7 +210,14 @@ type Chat struct {
 	IsContact    bool
 	IsBot        bool
 	IsMuted      bool
-	Online       bool
+	// MuteOwn reports that this chat carries its own notification mute state
+	// (its peer has a mute_until of its own), as opposed to following the
+	// account's default notification settings for its kind. A chat with own
+	// settings keeps them whatever the defaults say; a chat without them is
+	// muted when the defaults for its kind are. IsMuted always holds the
+	// effective state.
+	MuteOwn bool
+	Online  bool
 	// UnreadMark is the Telegram dialog `unread_mark` flag: a manual
 	// "mark as unread" that is independent of UnreadCount.
 	UnreadMark bool
@@ -305,6 +312,32 @@ func (t Topic) MutedIn(forumMuted bool) bool {
 		return false
 	}
 	return forumMuted
+}
+
+// NotifyScope names one of the account's default notification settings: the
+// settings for all private chats, all groups, or all channels. They are what
+// a chat without notification settings of its own follows, as the official
+// clients resolve them.
+type NotifyScope int
+
+const (
+	NotifyScopeUsers NotifyScope = iota
+	NotifyScopeChats
+	NotifyScopeBroadcasts
+)
+
+// NotifyScopeForPeer names the default settings a chat of this peer kind
+// follows, as tdesktop and tdlib map them: supergroups count as groups, only
+// channels are broadcasts.
+func NotifyScopeForPeer(p Peer) NotifyScope {
+	switch p.Type {
+	case PeerUser:
+		return NotifyScopeUsers
+	case PeerGroup, PeerSuperGroup:
+		return NotifyScopeChats
+	default: // PeerChannel
+		return NotifyScopeBroadcasts
+	}
 }
 
 // GeneralTopicID is the id of the topic every forum has from the start, where

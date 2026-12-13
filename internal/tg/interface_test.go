@@ -29,6 +29,10 @@ func (m *mockClient) GetDialogs(_ context.Context) ([]domain.Chat, error) {
 	return m.dialogs, nil
 }
 
+func (m *mockClient) GetNotifyDefaults(context.Context) ([]internaltg.NotifyDefaults, error) {
+	return nil, nil
+}
+
 func (m *mockClient) SearchContacts(_ context.Context, _ string, _ int) ([]domain.Chat, error) {
 	return nil, nil
 }

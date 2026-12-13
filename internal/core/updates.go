@@ -107,9 +107,21 @@ func (o *Owner) handleEvent(evt store.Event) {
 }
 
 // Bootstrap loads the authoritative dialog list and folder filters once the
-// connection is up. Errors on the archived list are logged and swallowed,
-// matching the behaviour this replaces: it is not fatal to a session.
+// connection is up. The account's default notification settings are read
+// first: they are what a chat without settings of its own follows, so they
+// must be known before the dialog list lands on screen. Errors on the archived
+// list and the defaults are logged and swallowed, matching the behaviour this
+// replaces: they are not fatal to a session.
 func (o *Owner) Bootstrap(ctx context.Context) error {
+	defaults, err := o.client.GetNotifyDefaults(ctx)
+	if err != nil {
+		o.log.Warn("GetNotifyDefaults failed", zap.Error(err))
+	} else {
+		for _, d := range defaults {
+			o.state.ApplyNotifyScope(d.Scope, d.Muted)
+		}
+	}
+
 	chats, err := o.client.GetDialogs(ctx)
 	if err != nil {
 		return err
@@ -123,6 +135,12 @@ func (o *Owner) Bootstrap(ctx context.Context) error {
 	} else {
 		o.log.Info("archived dialogs loaded", zap.Int("count", len(archived)))
 		o.state.SetDialogs(archived)
+	}
+	// The dialog list carried chats whose mute state comes from their own
+	// notify settings; a chat without settings of its own follows the defaults
+	// read above, so the effective flag is recomputed once over the whole list.
+	for _, scope := range []domain.NotifyScope{domain.NotifyScopeUsers, domain.NotifyScopeChats, domain.NotifyScopeBroadcasts} {
+		o.state.ApplyNotifyScope(scope, o.state.Store().NotifyScopeMute(scope))
 	}
 	// Topics are read after the dialog list rather than with it: the list is
 	// what the main screen waits for, and a forum's badge can follow it. So

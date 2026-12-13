@@ -16,6 +16,9 @@ type Client interface {
 	// set, and ends the connection as a log out made here (#297).
 	LogOut(ctx context.Context, tellTelegram bool) error
 	GetDialogs(ctx context.Context) ([]domain.Chat, error)
+	// GetNotifyDefaults reads the account's default notification settings:
+	// what a chat without settings of its own follows.
+	GetNotifyDefaults(ctx context.Context) ([]NotifyDefaults, error)
 	// SearchContacts queries Telegram (contacts.search) for users matching q,
 	// returning matches as domain.Chat with valid peers. Phase 1: users only.
 	SearchContacts(ctx context.Context, q string, limit int) ([]domain.Chat, error)

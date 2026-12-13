@@ -116,7 +116,16 @@ type Store interface {
 	UpdateChatReadMaxID(chatID int64, maxID int) bool
 	UpdateChatOutboxReadMaxID(chatID int64, maxID int)
 	UpdateChatOnline(userID int64, online bool) bool
-	SetChatMuted(chatID int64, muted bool)
+	// SetChatMute records a chat's effective mute state: Muted is what
+	// notifications follow, and MuteOwn whether the chat carries its own
+	// notify settings (as opposed to following the account's default
+	// settings for its kind).
+	SetChatMute(chatID int64, muted bool, own bool)
+	// NotifyScopeMute reports the account's default mute for a scope: the
+	// settings a chat without notify settings of its own follows.
+	NotifyScopeMute(scope domain.NotifyScope) bool
+	// SetNotifyScopeMute records the account's default mute for a scope.
+	SetNotifyScopeMute(scope domain.NotifyScope, muted bool)
 	// SetChatDraft updates the synced message draft for a chat (#62). The draft
 	// is held in memory only; it is reloaded from the server on restart.
 	SetChatDraft(chatID int64, text string)

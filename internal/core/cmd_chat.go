@@ -29,11 +29,11 @@ func (o *Owner) SetMuted(ctx context.Context, h domain.HistoryKey, muted bool) e
 		}
 		return nil
 	}
-	if _, changed := o.state.ApplyMute(chatID, muted); !changed {
+	if _, changed := o.state.ApplyMute(chatID, muted, true); !changed {
 		return nil
 	}
 	if err := o.client.SetMuted(ctx, peer, 0, muted); err != nil {
-		o.state.ApplyMute(chatID, !muted)
+		o.state.ApplyMute(chatID, !muted, true)
 		return err
 	}
 	return nil

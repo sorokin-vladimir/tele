@@ -19,6 +19,10 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
   `tele show` prints them. `Space` opens a menu with the same copies, and
   `Esc`, `Ctrl+C` or `Ctrl+Q` leaves (#361).
 
+### Fixed
+
+- Chat and folder titles with keycap emoji stay within their row width, leaving room for badges (#333).
+
 ## [2.1.7] - 2026-12-11
 
 ### Added

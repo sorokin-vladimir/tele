@@ -211,47 +211,82 @@ For arm64: replace `amd64` with `arm64`.
 <summary>Debian / Ubuntu / Mint - apt</summary>
 
 ```sh
-echo 'deb [trusted=yes] https://apt.fury.io/sorokin-vladimir/ /' \
-  | sudo tee /etc/apt/sources.list.d/tele.list
+sudo install -d -m 755 /etc/apt/keyrings
+curl -fsSL https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc \
+  | sudo tee /etc/apt/keyrings/tele.asc > /dev/null
+echo 'deb [signed-by=/etc/apt/keyrings/tele.asc] https://apt.fury.io/sorokin-vladimir/ * *' \
+  | sudo tee /etc/apt/sources.list.d/tele.list > /dev/null
+sudo chmod 644 /etc/apt/keyrings/tele.asc /etc/apt/sources.list.d/tele.list
 sudo apt update && sudo apt install tele
 ```
-
-This repository is installed without a signature check: apt takes whatever it serves ([#342](https://github.com/sorokin-vladimir/tele/issues/342)).
-For a checked install, take the `.deb` from the [latest release](https://github.com/sorokin-vladimir/tele/releases/latest), check it as in [Checking a download](#checking-a-download), then run `sudo apt install ./tele_<version>_amd64.deb`.
 
 </details>
 
 <details>
-<summary>Fedora / RHEL / openSUSE - dnf / zypper</summary>
+<summary>Fedora / RHEL - dnf</summary>
 
 ```sh
-sudo tee /etc/yum.repos.d/tele.repo <<'EOF'
+sudo tee /etc/yum.repos.d/tele.repo > /dev/null <<'EOF'
 [tele]
 name=tele
 baseurl=https://yum.fury.io/sorokin-vladimir/
 enabled=1
-gpgcheck=0
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc
 EOF
-sudo dnf install tele   # or: sudo zypper install tele
+sudo chmod 644 /etc/yum.repos.d/tele.repo
+sudo dnf install tele
 ```
 
-This repository is installed without a signature check: dnf and zypper take whatever it serves ([#342](https://github.com/sorokin-vladimir/tele/issues/342)).
-For a checked install, take the `.rpm` from the [latest release](https://github.com/sorokin-vladimir/tele/releases/latest), check it as in [Checking a download](#checking-a-download), then run `sudo dnf install ./tele-<version>-1.x86_64.rpm`.
+dnf asks once whether to import the key: check its fingerprint against the one in [Checking a download](#checking-a-download).
+
+</details>
+
+<details>
+<summary>openSUSE - zypper</summary>
+
+```sh
+sudo tee /etc/zypp/repos.d/tele.repo > /dev/null <<'EOF'
+[tele]
+name=tele
+baseurl=https://yum.fury.io/sorokin-vladimir/
+type=rpm-md
+enabled=1
+autorefresh=1
+gpgcheck=1
+repo_gpgcheck=1
+pkg_gpgcheck=1
+gpgkey=https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc
+EOF
+sudo chmod 644 /etc/zypp/repos.d/tele.repo
+sudo zypper refresh && sudo zypper install tele
+```
+
+zypper asks once whether to trust the key: check its fingerprint against the one in [Checking a download](#checking-a-download).
 
 </details>
 
 <details>
 <summary>Alpine - apk</summary>
 
+`tele` is installed on Alpine as a signed package file, with no repository:
+
 ```sh
-echo 'https://alpine.fury.io/sorokin-vladimir/' | sudo tee -a /etc/apk/repositories
-sudo apk add --allow-untrusted tele
+sudo curl -fsSL -o /etc/apk/keys/tele.rsa.pub \
+  https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.rsa.pub
+v=$(curl -fsSLo /dev/null -w '%{url_effective}' https://github.com/sorokin-vladimir/tele/releases/latest)
+v=${v##*/v}
+curl -fsSLO "https://github.com/sorokin-vladimir/tele/releases/download/v$v/tele_${v}_$(uname -m).apk"
+sudo apk add "./tele_${v}_$(uname -m).apk"
 ```
 
-`--allow-untrusted` turns off apk's signature check: the package is not signed yet ([#342](https://github.com/sorokin-vladimir/tele/issues/342)).
-For a checked install, take the `.apk` from the [latest release](https://github.com/sorokin-vladimir/tele/releases/latest), check it as in [Checking a download](#checking-a-download), then run `sudo apk add --allow-untrusted ./tele_<version>_x86_64.apk`.
+To upgrade, run the last four lines again.
 
 </details>
+
+Added the apt, dnf or Alpine repository before 2.1.7?
+That line installs `tele` with no check and will stop working: [docs/signed-packages.md](docs/signed-packages.md) says what to put in its place.
 
 <details>
 <summary>Windows - Scoop, winget or binary</summary>
@@ -349,6 +384,10 @@ gh attestation verify <file> --repo sorokin-vladimir/tele \
 
 It shows that the file was built by tele's release workflow, and from which commit.
 Releases up to 2.1.4 have no attestation: check them with the commands above.
+
+The `.rpm` packages and the apt and rpm repositories are signed with the key [`keys/tele.asc`](keys/tele.asc), fingerprint `746A 3203 DFCA 9ADC 057D  9AE6 B602 55C5 7AA7 34BA`.
+The `.apk` packages are signed with [`keys/tele.rsa.pub`](keys/tele.rsa.pub).
+Packages are signed from 2.1.6 on.
 
 ---
 

@@ -1,6 +1,6 @@
 # tele
 
-> 本文译自 [README.md](README.md)，对应提交 `d855ee6`。译文与英文版不一致时，以英文版为准。本译文尚未经过母语者审校。如果发现翻译错误，欢迎[提交 issue](https://github.com/sorokin-vladimir/tele/issues)。
+> 本文译自 [README.md](README.md)，对应提交 `4e98db3`。译文与英文版不一致时，以英文版为准。本译文尚未经过母语者审校。如果发现翻译错误，欢迎[提交 issue](https://github.com/sorokin-vladimir/tele/issues)。
 
 ```
   _            _
@@ -196,44 +196,81 @@ arm64 上把 `amd64` 换成 `arm64`。
 <summary>Debian / Ubuntu / Mint：apt</summary>
 
 ```sh
-echo 'deb [trusted=yes] https://apt.fury.io/sorokin-vladimir/ /' \
-  | sudo tee /etc/apt/sources.list.d/tele.list
+sudo install -d -m 755 /etc/apt/keyrings
+curl -fsSL https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc \
+  | sudo tee /etc/apt/keyrings/tele.asc > /dev/null
+echo 'deb [signed-by=/etc/apt/keyrings/tele.asc] https://apt.fury.io/sorokin-vladimir/ * *' \
+  | sudo tee /etc/apt/sources.list.d/tele.list > /dev/null
+sudo chmod 644 /etc/apt/keyrings/tele.asc /etc/apt/sources.list.d/tele.list
 sudo apt update && sudo apt install tele
 ```
-
-这个软件源在添加时不检查签名：它提供什么，apt 就安装什么（[#342](https://github.com/sorokin-vladimir/tele/issues/342)）。如需安装经过检查的软件包，请从[最新版本](https://github.com/sorokin-vladimir/tele/releases/latest)下载 `.deb`，按[检查下载的文件](#checking-a-download)中的方法检查，然后运行 `sudo apt install ./tele_<版本>_amd64.deb`。
 
 </details>
 
 <details>
-<summary>Fedora / RHEL / openSUSE：dnf / zypper</summary>
+<summary>Fedora / RHEL：dnf</summary>
 
 ```sh
-sudo tee /etc/yum.repos.d/tele.repo <<'EOF'
+sudo tee /etc/yum.repos.d/tele.repo > /dev/null <<'EOF'
 [tele]
 name=tele
 baseurl=https://yum.fury.io/sorokin-vladimir/
 enabled=1
-gpgcheck=0
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc
 EOF
-sudo dnf install tele   # 或：sudo zypper install tele
+sudo chmod 644 /etc/yum.repos.d/tele.repo
+sudo dnf install tele
 ```
 
-这个软件源在添加时不检查签名：它提供什么，dnf 和 zypper 就安装什么（[#342](https://github.com/sorokin-vladimir/tele/issues/342)）。如需安装经过检查的软件包，请从[最新版本](https://github.com/sorokin-vladimir/tele/releases/latest)下载 `.rpm`，按[检查下载的文件](#checking-a-download)中的方法检查，然后运行 `sudo dnf install ./tele-<版本>-1.x86_64.rpm`。
+dnf 会询问一次是否导入密钥：请将其指纹与[检查下载的文件](#checking-a-download)中给出的指纹核对。
+
+</details>
+
+<details>
+<summary>openSUSE：zypper</summary>
+
+```sh
+sudo tee /etc/zypp/repos.d/tele.repo > /dev/null <<'EOF'
+[tele]
+name=tele
+baseurl=https://yum.fury.io/sorokin-vladimir/
+type=rpm-md
+enabled=1
+autorefresh=1
+gpgcheck=1
+repo_gpgcheck=1
+pkg_gpgcheck=1
+gpgkey=https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc
+EOF
+sudo chmod 644 /etc/zypp/repos.d/tele.repo
+sudo zypper refresh && sudo zypper install tele
+```
+
+zypper 会询问一次是否信任该密钥：请将其指纹与[检查下载的文件](#checking-a-download)中给出的指纹核对。
 
 </details>
 
 <details>
 <summary>Alpine：apk</summary>
 
+在 Alpine 上，`tele` 以签名的软件包文件安装，不使用软件源：
+
 ```sh
-echo 'https://alpine.fury.io/sorokin-vladimir/' | sudo tee -a /etc/apk/repositories
-sudo apk add --allow-untrusted tele
+sudo curl -fsSL -o /etc/apk/keys/tele.rsa.pub \
+  https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.rsa.pub
+v=$(curl -fsSLo /dev/null -w '%{url_effective}' https://github.com/sorokin-vladimir/tele/releases/latest)
+v=${v##*/v}
+curl -fsSLO "https://github.com/sorokin-vladimir/tele/releases/download/v$v/tele_${v}_$(uname -m).apk"
+sudo apk add "./tele_${v}_$(uname -m).apk"
 ```
 
-`--allow-untrusted` 会关闭 apk 的签名检查：软件包目前尚未签名（[#342](https://github.com/sorokin-vladimir/tele/issues/342)）。如需安装经过检查的软件包，请从[最新版本](https://github.com/sorokin-vladimir/tele/releases/latest)下载 `.apk`，按[检查下载的文件](#checking-a-download)中的方法检查，然后运行 `sudo apk add --allow-untrusted ./tele_<版本>_x86_64.apk`。
+要升级，请再次运行最后四行。
 
 </details>
+
+在 2.1.7 之前添加过 apt、dnf 或 Alpine 软件源？那一行配置会不经检查地安装 `tele`，并且将来会失效：[docs/zh-CN/signed-packages.md](docs/zh-CN/signed-packages.md) 说明了应该换成什么。
 
 <details>
 <summary>Windows：Scoop、winget 或二进制文件</summary>
@@ -327,6 +364,8 @@ gh attestation verify <文件> --repo sorokin-vladimir/tele \
 ```
 
 它证明该文件由 tele 的发布工作流构建，并给出构建所用的提交。2.1.4 及更早的版本没有这种证明：请用上面的命令检查它们。
+
+`.rpm` 软件包以及 apt 和 rpm 软件源都用密钥 [`keys/tele.asc`](keys/tele.asc) 签名，指纹为 `746A 3203 DFCA 9ADC 057D  9AE6 B602 55C5 7AA7 34BA`。`.apk` 软件包用 [`keys/tele.rsa.pub`](keys/tele.rsa.pub) 签名。软件包从 2.1.6 起签名。
 
 ---
 

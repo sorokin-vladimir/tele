@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -84,8 +85,15 @@ func (r run) host() error {
 		// Only a tele that hosts offers its service: one that only attaches
 		// is a window of a host that may be the service already (#208).
 		Notices: app.StartupNotices(cfg.StateDir, h.stateMoved, cfg.SessionPinned,
-			systemInstaller(io.Discard, nil).offer(options{cfgPath: r.cfgPath})),
+			systemInstaller(io.Discard, nil).offer(options{cfgPath: r.cfgPath}), oldRepo()),
 	})
+}
+
+// oldRepo looks for a package repository line from before tele's packages
+// were signed on this machine (#342). Any window may: a person who only ever
+// attaches to a service still installed tele somehow.
+func oldRepo() app.OldRepo {
+	return app.FindOldRepo(runtime.GOOS, os.DirFS("/"))
 }
 
 // daemon runs this process as the host with no window of its own, kept running
@@ -206,7 +214,7 @@ func (r run) client() error {
 		return errors.New(reachFailure(err, r.cfgStore.Current().StateDir))
 	}
 	return r.runClient(att, app.ClientConfig{
-		Notices: app.StartupNotices(r.cfgStore.Current().StateDir, false, false, nil),
+		Notices: app.StartupNotices(r.cfgStore.Current().StateDir, false, false, nil, oldRepo()),
 	})
 }
 

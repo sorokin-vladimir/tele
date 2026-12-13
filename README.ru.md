@@ -1,6 +1,6 @@
 # tele
 
-> Перевод [README.md](README.md) на коммит `d855ee6`. Если перевод расходится с английской версией, верна английская.
+> Перевод [README.md](README.md) на коммит `4e98db3`. Если перевод расходится с английской версией, верна английская.
 
 ```
   _            _
@@ -221,47 +221,82 @@ curl -sL https://github.com/sorokin-vladimir/tele/releases/latest/download/tele-
 <summary>Debian / Ubuntu / Mint: apt</summary>
 
 ```sh
-echo 'deb [trusted=yes] https://apt.fury.io/sorokin-vladimir/ /' \
-  | sudo tee /etc/apt/sources.list.d/tele.list
+sudo install -d -m 755 /etc/apt/keyrings
+curl -fsSL https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc \
+  | sudo tee /etc/apt/keyrings/tele.asc > /dev/null
+echo 'deb [signed-by=/etc/apt/keyrings/tele.asc] https://apt.fury.io/sorokin-vladimir/ * *' \
+  | sudo tee /etc/apt/sources.list.d/tele.list > /dev/null
+sudo chmod 644 /etc/apt/keyrings/tele.asc /etc/apt/sources.list.d/tele.list
 sudo apt update && sudo apt install tele
 ```
-
-Этот репозиторий подключается без проверки подписи: apt ставит всё, что он отдаёт ([#342](https://github.com/sorokin-vladimir/tele/issues/342)).
-Чтобы поставить проверенный пакет, скачайте `.deb` из [последнего релиза](https://github.com/sorokin-vladimir/tele/releases/latest), проверьте его, как описано в разделе [Проверка загрузки](#checking-a-download), и выполните `sudo apt install ./tele_<версия>_amd64.deb`.
 
 </details>
 
 <details>
-<summary>Fedora / RHEL / openSUSE: dnf / zypper</summary>
+<summary>Fedora / RHEL: dnf</summary>
 
 ```sh
-sudo tee /etc/yum.repos.d/tele.repo <<'EOF'
+sudo tee /etc/yum.repos.d/tele.repo > /dev/null <<'EOF'
 [tele]
 name=tele
 baseurl=https://yum.fury.io/sorokin-vladimir/
 enabled=1
-gpgcheck=0
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc
 EOF
-sudo dnf install tele   # или: sudo zypper install tele
+sudo chmod 644 /etc/yum.repos.d/tele.repo
+sudo dnf install tele
 ```
 
-Этот репозиторий подключается без проверки подписи: dnf и zypper ставят всё, что он отдаёт ([#342](https://github.com/sorokin-vladimir/tele/issues/342)).
-Чтобы поставить проверенный пакет, скачайте `.rpm` из [последнего релиза](https://github.com/sorokin-vladimir/tele/releases/latest), проверьте его, как описано в разделе [Проверка загрузки](#checking-a-download), и выполните `sudo dnf install ./tele-<версия>-1.x86_64.rpm`.
+dnf один раз спросит, импортировать ли ключ: сверьте его отпечаток с указанным в разделе [Проверка загрузки](#checking-a-download).
+
+</details>
+
+<details>
+<summary>openSUSE: zypper</summary>
+
+```sh
+sudo tee /etc/zypp/repos.d/tele.repo > /dev/null <<'EOF'
+[tele]
+name=tele
+baseurl=https://yum.fury.io/sorokin-vladimir/
+type=rpm-md
+enabled=1
+autorefresh=1
+gpgcheck=1
+repo_gpgcheck=1
+pkg_gpgcheck=1
+gpgkey=https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.asc
+EOF
+sudo chmod 644 /etc/zypp/repos.d/tele.repo
+sudo zypper refresh && sudo zypper install tele
+```
+
+zypper один раз спросит, доверять ли ключу: сверьте его отпечаток с указанным в разделе [Проверка загрузки](#checking-a-download).
 
 </details>
 
 <details>
 <summary>Alpine: apk</summary>
 
+На Alpine `tele` ставится из подписанного файла пакета, без репозитория:
+
 ```sh
-echo 'https://alpine.fury.io/sorokin-vladimir/' | sudo tee -a /etc/apk/repositories
-sudo apk add --allow-untrusted tele
+sudo curl -fsSL -o /etc/apk/keys/tele.rsa.pub \
+  https://raw.githubusercontent.com/sorokin-vladimir/tele/main/keys/tele.rsa.pub
+v=$(curl -fsSLo /dev/null -w '%{url_effective}' https://github.com/sorokin-vladimir/tele/releases/latest)
+v=${v##*/v}
+curl -fsSLO "https://github.com/sorokin-vladimir/tele/releases/download/v$v/tele_${v}_$(uname -m).apk"
+sudo apk add "./tele_${v}_$(uname -m).apk"
 ```
 
-`--allow-untrusted` выключает проверку подписи в apk: пакет пока не подписан ([#342](https://github.com/sorokin-vladimir/tele/issues/342)).
-Чтобы поставить проверенный пакет, скачайте `.apk` из [последнего релиза](https://github.com/sorokin-vladimir/tele/releases/latest), проверьте его, как описано в разделе [Проверка загрузки](#checking-a-download), и выполните `sudo apk add --allow-untrusted ./tele_<версия>_x86_64.apk`.
+Чтобы обновиться, выполните последние четыре строки ещё раз.
 
 </details>
+
+Подключали репозиторий apt, dnf или Alpine до 2.1.7?
+Та строка ставит `tele` без проверки и перестанет работать: чем её заменить, написано в [docs/ru/signed-packages.md](docs/ru/signed-packages.md).
 
 <details>
 <summary>Windows: Scoop, winget или бинарник</summary>
@@ -360,6 +395,10 @@ gh attestation verify <файл> --repo sorokin-vladimir/tele \
 
 Она показывает, что файл собран release workflow tele, и из какого коммита.
 У релизов до 2.1.4 включительно аттестации нет: проверяйте их командами выше.
+
+Пакеты `.rpm` и репозитории apt и rpm подписаны ключом [`keys/tele.asc`](keys/tele.asc), отпечаток `746A 3203 DFCA 9ADC 057D  9AE6 B602 55C5 7AA7 34BA`.
+Пакеты `.apk` подписаны ключом [`keys/tele.rsa.pub`](keys/tele.rsa.pub).
+Пакеты подписываются начиная с 2.1.6.
 
 ---
 

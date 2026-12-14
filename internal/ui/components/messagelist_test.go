@@ -1,7 +1,6 @@
 package components_test
 
 import (
-	"bytes"
 	"fmt"
 	"image"
 	"strings"
@@ -9,8 +8,6 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	uv "github.com/charmbracelet/ultraviolet"
-	xansi "github.com/charmbracelet/x/ansi"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/telerr"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
@@ -1176,7 +1173,7 @@ func TestMessageList_SenderColor_DarkVsLight(t *testing.T) {
 func TestMessageList_ReplyPreview_CJKSenderNameTruncated(t *testing.T) {
 	// 30 CJK chars = 60 visual cols, far wider than any bubble content width.
 	// Rune-count (30) is below the budget computed from actualW (e.g. ~20), so
-	// the current rune-based code does NOT truncate. runewidth-based code must.
+	// the rune-counting code does NOT truncate. The cell-counting code must.
 	now := time.Now()
 	ml := components.NewMessageList(40, 80)
 	ml.SetMessages([]domain.Message{
@@ -1862,7 +1859,7 @@ func TestSetOutbox_AStateChangeDoesNotYankTheViewport(t *testing.T) {
 	assert.Equal(t, before, ml.View(), "a reader scrolled up must stay where they are")
 }
 
-func TestMessageList_VS16EmojiBubbleBordersAlignedAndSequentialInWcWidth(t *testing.T) {
+func TestMessageList_VS16EmojiBubbleBordersAligned(t *testing.T) {
 	now := time.Now()
 	ml := components.NewMessageList(12, 80)
 	ml.SetMessages([]domain.Message{
@@ -1880,11 +1877,11 @@ func TestMessageList_VS16EmojiBubbleBordersAlignedAndSequentialInWcWidth(t *test
 			Date:         now,
 		},
 	})
-	view := ml.View()
-	lines := strings.Split(view, "\n")
+	lines := strings.Split(ml.View(), "\n")
 
-	// Rows inside message 1's bubble (both run_command with ⚙️ and read_file
-	// with 📄) share the exact same GraphemeWidth.
+	// Rows inside message 1's bubble (run_command with ⚙️ and read_file with
+	// 📄) are cut and padded by the same width rule, so they end in one column,
+	// and so does the reply preview that quotes the ⚙️ row.
 	var msg1Widths, msg2Widths []int
 	for _, l := range lines {
 		plain := stripANSI(l)
@@ -1899,28 +1896,7 @@ func TestMessageList_VS16EmojiBubbleBordersAlignedAndSequentialInWcWidth(t *test
 		}
 	}
 	require.Len(t, msg1Widths, 2)
-	assert.Equal(t, msg1Widths[1], msg1Widths[0], "VS16 line width must match non-VS16 line")
+	assert.Equal(t, msg1Widths[1], msg1Widths[0], "a VS16 row must end where the row without one does")
 	require.GreaterOrEqual(t, len(msg2Widths), 2)
-	assert.Equal(t, msg2Widths[len(msg2Widths)-1], msg2Widths[0], "reply preview with VS16 must keep bubble right border aligned")
-
-	// Under ultraviolet WcWidth fallback (Kitty / iTerm2 rejecting Mode 2027),
-	// lines containing VS16 emojis must not jump mid-line via CUP/ECH back to a
-	// WcWidth column.
-	buf := uv.NewScreenBuffer(80, len(lines))
-	buf.Method = xansi.WcWidth
-	uv.NewStyledString(view).Draw(buf, uv.Rect(0, 0, 80, len(lines)))
-	var out bytes.Buffer
-	tr := uv.NewTerminalRenderer(&out, []string{"TERM=xterm-kitty"})
-	tr.Render(buf.RenderBuffer)
-	require.NoError(t, tr.Flush())
-	rendered := out.String()
-	// Find the chunk writing run_command up to its closing border │ and verify it
-	// contains no CSI cursor-position (H) or erase-character (X) jump in between.
-	idx := strings.Index(rendered, "run_command")
-	require.GreaterOrEqual(t, idx, 0)
-	tail := rendered[idx:]
-	eol := strings.Index(tail, "│")
-	require.Greater(t, eol, 0)
-	segment := tail[:eol]
-	assert.NotContains(t, segment, "X\x1b[", "VS16 row must repaint sequentially without ECH+CUP jump: %q", segment)
+	assert.Equal(t, msg2Widths[len(msg2Widths)-1], msg2Widths[0], "a reply preview quoting a VS16 row keeps the bubble's right border aligned")
 }

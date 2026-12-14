@@ -462,36 +462,11 @@ func inputLine(text string, inner int) string {
 		// Too narrow for any text at all: keep the frame intact regardless.
 		return xansi.Truncate(prompt+searchCaret, max(inner, 0), "")
 	}
-	text = truncateTail(text, budget)
+	text = keepTail(text, budget)
 	// The query text and the caret follow a styled prompt, so each ends up its
 	// own run: they take the body style rather than whatever the prompt left.
 	return theme.S().SearchPrompt.Render(prompt) + theme.S().Body.Render(text) +
 		theme.S().Body.Render(searchCaret)
-}
-
-// truncateTail trims text from the left so it fits within budget terminal
-// cells, prepending "…" when cut and keeping grapheme clusters whole.
-func truncateTail(text string, budget int) string {
-	if budget <= 0 {
-		return ""
-	}
-	w := xansi.StringWidth(text)
-	if w <= budget {
-		return text
-	}
-	if budget == 1 {
-		return "…"
-	}
-	rem := text
-	for rem != "" && w > budget-1 {
-		cluster, cw := xansi.FirstGraphemeCluster(rem, xansi.GraphemeWidth)
-		if cluster == "" {
-			break
-		}
-		rem = rem[len(cluster):]
-		w -= cw
-	}
-	return "…" + rem
 }
 
 func (m *SearchModel) View() string {

@@ -219,7 +219,7 @@ func (m *MessageSearchModel) who(f project.FoundMessage, selected bool) string {
 func selectedInputLine(text string, inner int) string {
 	const prompt = "> "
 	budget := inner - lipgloss.Width(prompt)
-	text = truncateTail(text, budget)
+	text = keepTail(text, budget)
 	line := theme.S().SearchPrompt.Render(prompt) + theme.S().SearchActiveRow.Render(text)
 	return line + theme.Pad(inner-lipgloss.Width(line))
 }

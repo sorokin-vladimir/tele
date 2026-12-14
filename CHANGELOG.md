@@ -11,6 +11,11 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Fixed
+
+- Titles and snippets with VS16 emoji, such as `⚙️`, are cut and padded by
+  the same width rule, so their right borders stay aligned (#374).
+
 ## [2.1.8] - 2026-12-13
 
 ### Added

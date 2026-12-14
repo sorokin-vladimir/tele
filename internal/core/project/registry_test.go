@@ -303,6 +303,79 @@ func TestRegistry_PinnedAnchorFallsBackWhenItsMessageIsGone(t *testing.T) {
 	assert.Empty(t, rec.take(), "the window settles instead of rebuilding itself every time")
 }
 
+// A window whose pinned message is deleted falls back to the newest message
+// when nothing is unread. Unless it pins that message, the next arrival is the
+// newest one and the anchor moves onto it, and the window, which holds a fixed
+// number of messages above its anchor, drops its oldest message on every
+// arrival.
+func TestRegistry_AWindowWhosePinnedAnchorIsDeletedKeepsItsOldestMessagesAsMessagesArrive(t *testing.T) {
+	chat := domain.Chat{ID: 1, ReadInboxMaxID: 10}
+	all := msgs(10)
+	r := readerWith(chat, all)
+	g, rec := newRegistry(r)
+	id := subscribe(g, project.HistoryWindow{
+		ChatID: 1, Anchor: project.Anchor{Kind: project.AnchorFirstUnread}, Before: 3,
+	})
+	rec.take()
+
+	r.msgs[1] = append([]domain.Message{}, all[:9]...)
+	g.Refresh()
+	rec.take()
+	w, _ := g.Window(id)
+	assert.Equal(t, 9, w.(project.HistoryWindow).Anchor.MsgID, "the window pins the message it fell back to")
+
+	arrival := domain.Message{ID: 11, ChatID: 1, Date: all[8].Date.Add(time.Minute)}
+	r.msgs[1] = append(append([]domain.Message{}, all[:9]...), arrival)
+	g.Refresh()
+
+	got := rec.take()
+	require.Len(t, got, 1, "an arrival is one append and nothing else")
+	assert.Equal(t, project.HistoryAppend, got[0].History.Kind,
+		"an arrival lands at the bottom without pushing the oldest messages out of the window")
+	assert.Equal(t, 11, got[0].History.Message.ID)
+}
+
+// With messages still unread, a window whose pinned message is deleted falls
+// back to the first unread message, and pins it. Unless it does, reading on
+// moves the anchor with the read pointer and the messages above leave the
+// window, as if the pin had never been taken.
+func TestRegistry_AWindowWhosePinnedAnchorIsDeletedPinsTheFirstUnread(t *testing.T) {
+	chat := domain.Chat{ID: 1, UnreadCount: 4, ReadInboxMaxID: 6}
+	all := msgs(10)
+	r := readerWith(chat, all)
+	g, rec := newRegistry(r)
+	id := subscribe(g, project.HistoryWindow{
+		ChatID: 1, Anchor: project.Anchor{Kind: project.AnchorFirstUnread}, Before: 3,
+	})
+	rec.take()
+	w, _ := g.Window(id)
+	require.Equal(t, 7, w.(project.HistoryWindow).Anchor.MsgID)
+
+	// Message 7, the anchor, is deleted elsewhere.
+	kept := append(append([]domain.Message{}, all[:6]...), all[7:]...)
+	r.msgs[1] = kept
+	g.Refresh()
+	rec.take()
+	w, _ = g.Window(id)
+	assert.Equal(t, 8, w.(project.HistoryWindow).Anchor.MsgID,
+		"the window pins the first unread message it fell back to, not the newest")
+
+	// Messages 8 and 9 are read: the pointer moves, the history does not.
+	chat.ReadInboxMaxID = 9
+	chat.UnreadCount = 1
+	r.chats = []domain.Chat{chat}
+	g.Refresh()
+
+	for _, d := range rec.take() {
+		assert.NotEqual(t, project.HistoryRemove, d.History.Kind,
+			"messages already on screen must not leave the window when they are read")
+		assert.NotEqual(t, project.HistoryReset, d.History.Kind,
+			"a moved read pointer must not re-seat the message list")
+	}
+	w, _ = g.Window(id)
+	assert.Equal(t, 8, w.(project.HistoryWindow).Anchor.MsgID, "the pin holds as messages are read")
+}
+
 // Every delta is stated against the one before it, so a client that receives
 // two in the opposite order draws something the owner never had. Two goroutines
 // changing state close together must not be able to swap their deltas on the

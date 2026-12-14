@@ -1,7 +1,13 @@
 [tools]
-go = "1.26.11"
-"go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
-golangci-lint = "2.15.0"
+go = "1.26.12"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
+golangci-lint = "2.16.0"
+"aqua:koalaman/shellcheck" = "0.12.0"
+lefthook = "2.3.2"
+"aqua:jdx/jactionlint" = "2.7.1"
+"aqua:betterleaks/betterleaks" = "1.10.1"
+"aqua:crate-ci/typos" = "1.53.0"
+"github:agent-sh/agnix" = "0.66.0"
 
 [tasks.dev]
 description = "Run tele (dev config: .config/tele/config.yml)"
@@ -27,21 +33,68 @@ run = "go test -v ./..."
 description = "Run golangci-lint"
 run = "golangci-lint run ./..."
 
+[tasks.lint-os]
+description = "Run golangci-lint for every other target OS (build-tagged files)"
+run = [
+  "GOOS=linux golangci-lint run ./...",
+  "GOOS=windows golangci-lint run ./...",
+  "GOOS=freebsd golangci-lint run ./...",
+]
+
 [tasks.vet]
 description = "Run go vet"
 run = "go vet ./..."
 
 [tasks.check]
-description = "Full check: vet + lint + test + vulnerabilities"
-run = ["go vet ./...", "golangci-lint run ./...", "go test ./...", "govulncheck ./..."]
+description = "Full check: vet + lint (every OS) + test + vulnerabilities + shellcheck + script tests + actions + secrets + typos + agents"
+run = ["go vet ./...", "golangci-lint run ./...", { task = "lint-os" }, "go test ./...", "govulncheck ./...", { task = "shellcheck" }, { task = "script-tests" }, { task = "actions" }, { task = "secrets" }, { task = "typos" }, { task = "agents" }]
 
 [tasks.vuln]
 description = "Report known vulnerabilities in the code the build calls"
 run = "govulncheck ./..."
 
+[tasks.shellcheck]
+description = "Run ShellCheck over every tracked shell script"
+run = "git ls-files -z '*.sh' | xargs -0 shellcheck"
+
+[tasks.script-tests]
+description = "Run the shell script tests (scripts/test)"
+run = '''
+fail=0
+for t in scripts/test/*_test.sh; do
+  out=$(bash "$t" 2>&1) || { echo "FAIL: $t"; echo "$out"; fail=1; }
+done
+exit $fail
+'''
+
+[tasks.actions]
+description = "Lint the GitHub Actions workflows and composite actions"
+run = "jactionlint"
+
+[tasks.secrets]
+description = "Scan the git history for secrets (values redacted)"
+run = "betterleaks git --no-banner --redact --verbose -c .betterleaks.toml ."
+
+[tasks.renovate-check]
+description = "Validate .github/renovate.json (needs node)"
+run = "npx --yes --package renovate@44.262.2 -- renovate-config-validator --strict"
+
+[tasks.typos]
+description = "Check spelling in code, comments and docs"
+run = "typos"
+
+[tasks.agents]
+description = "Lint the Claude Code plugin and its skill"
+# Tracked paths only: on `.` agnix also reads git-excluded local notes.
+run = "agnix --strict plugins .claude-plugin"
+
 [tasks.tidy]
 description = "Tidy go modules"
 run = "go mod tidy"
+
+[tasks.vendor-hash]
+description = "Print the vendorHash flake.nix needs (nix in Docker)"
+run = "bash scripts/vendor-hash.sh"
 
 [tasks.hooks]
 description = "Install git hooks via lefthook"

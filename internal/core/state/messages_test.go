@@ -93,6 +93,41 @@ func TestApplyEdit_RealEditUpdatesText(t *testing.T) {
 	assert.Equal(t, "after", st.Messages(domain.HistoryKey{ChatID: 1})[0].Text)
 }
 
+// An edit carries the message's whole current state, so its rich blocks replace
+// the stored ones, and a later plain edit clears them.
+func TestApplyEdit_ReplacesAndClearsRichContent(t *testing.T) {
+	s, st := newState(t)
+	st.SetChat(domain.Chat{ID: 1})
+	st.AppendMessage(domain.Message{ID: 5, ChatID: 1, Text: "before", Rich: &domain.RichMessage{
+		Blocks: []domain.RichBlock{{Kind: domain.RichParagraph, Text: paraRich("old")}},
+	}})
+	when := time.Now()
+	editedRich := &domain.RichMessage{
+		Blocks: []domain.RichBlock{{Kind: domain.RichParagraph, Text: paraRich("new")}},
+	}
+
+	_, ok := s.ApplyEdit(domain.Message{
+		ID: 5, ChatID: 1, Text: "edited", Rich: editedRich,
+		EditDate: &when, AppliedPosition: 10,
+	})
+	require.True(t, ok)
+	got := st.Messages(domain.HistoryKey{ChatID: 1})[0]
+	assert.Equal(t, editedRich, got.Rich, "the edit replaces the old blocks")
+
+	when = when.Add(time.Minute)
+	_, ok = s.ApplyEdit(domain.Message{
+		ID: 5, ChatID: 1, Text: "plain",
+		EditDate: &when, AppliedPosition: 11,
+	})
+	require.True(t, ok)
+	got = st.Messages(domain.HistoryKey{ChatID: 1})[0]
+	assert.Nil(t, got.Rich, "an edit with no blocks clears the old ones")
+}
+
+func paraRich(text string) domain.RichText {
+	return domain.RichText{Kind: domain.RichTextPlain, Text: text}
+}
+
 // A reaction on a message that was genuinely edited earlier arrives with a
 // non-nil EditDate: edit_date still carries the original edit time and
 // edit_hide is false, because the "edited" label genuinely should show. The
@@ -267,15 +302,88 @@ func TestApplyReactions_TracksUnreadOnce(t *testing.T) {
 	st.SetChat(domain.Chat{ID: 1})
 	st.AppendMessage(domain.Message{ID: 5, ChatID: 1})
 
-	chg, ok := s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1}}, true, "reactions update")
+	chg, ok := s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1}}, new(true), "reactions update")
 	require.True(t, ok)
 	assert.True(t, chg.UnreadReactionChanged)
 
 	// Same message again: the count is already tracked.
-	chg, ok = s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 2}}, true, "reactions update")
+	chg, ok = s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 2}}, new(true), "reactions update")
 	require.True(t, ok)
 	assert.False(t, chg.UnreadReactionChanged)
 	c, _ := st.GetChat(1)
+	assert.Equal(t, 1, c.UnreadReactionsCount)
+}
+
+func TestApplyReactions_ClearsUnreadWhenReadRemotely(t *testing.T) {
+	s, st := newState(t)
+	st.SetChat(domain.Chat{ID: 1})
+	st.AppendMessage(domain.Message{ID: 5, ChatID: 1})
+
+	chg, ok := s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1}}, new(true), "reactions update")
+	require.True(t, ok)
+	assert.True(t, chg.UnreadReactionChanged)
+	assert.True(t, chg.ReactionsUnread)
+	c, _ := st.GetChat(1)
+	assert.Equal(t, 1, c.UnreadReactionsCount)
+
+	// An update with no recent reactions list (nil) does not clear the mark.
+	chg, ok = s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1}}, nil, "reactions update")
+	require.True(t, ok)
+	assert.False(t, chg.UnreadReactionChanged)
+	assert.False(t, chg.ReactionsUnread)
+	c, _ = st.GetChat(1)
+	assert.Equal(t, 1, c.UnreadReactionsCount)
+
+	// Reactions read on another client: recent list present with no unread items (unread is false).
+	chg, ok = s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1}}, new(false), "reactions update")
+	require.True(t, ok)
+	assert.True(t, chg.UnreadReactionChanged)
+	assert.False(t, chg.ReactionsUnread)
+	c, _ = st.GetChat(1)
+	assert.Equal(t, 0, c.UnreadReactionsCount)
+
+	// Idempotent: repeating the read reaction update does not decrement further.
+	chg, ok = s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1}}, new(false), "reactions update")
+	require.True(t, ok)
+	assert.False(t, chg.UnreadReactionChanged)
+	c, _ = st.GetChat(1)
+	assert.Equal(t, 0, c.UnreadReactionsCount)
+
+	// An untracked message receiving a read reaction update changes nothing.
+	chg, ok = s.ApplyReactions(1, 999, []domain.Reaction{{Emoji: "👍", Count: 1}}, new(false), "reactions update")
+	require.True(t, ok)
+	assert.False(t, chg.UnreadReactionChanged)
+	c, _ = st.GetChat(1)
+	assert.Equal(t, 0, c.UnreadReactionsCount)
+}
+
+func TestApplyReactions_OptimisticAndRollbackLeaveUnreadUntouched(t *testing.T) {
+	s, st := newState(t)
+	st.SetChat(domain.Chat{ID: 1})
+	st.AppendMessage(domain.Message{ID: 5, ChatID: 1})
+
+	// Message has an unread reaction from someone else.
+	chg, ok := s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1}}, new(true), "reactions update")
+	require.True(t, ok)
+	assert.True(t, chg.UnreadReactionChanged)
+	c, _ := st.GetChat(1)
+	assert.Equal(t, 1, c.UnreadReactionsCount)
+
+	// We add our own reaction optimistically (unread is nil): mark must not be touched.
+	chg, ok = s.ApplyReactions(1, 5, []domain.Reaction{
+		{Emoji: "👍", Count: 1},
+		{Emoji: "🔥", Count: 1, IsChosen: true},
+	}, nil, "optimistic")
+	require.True(t, ok)
+	assert.False(t, chg.UnreadReactionChanged)
+	c, _ = st.GetChat(1)
+	assert.Equal(t, 1, c.UnreadReactionsCount)
+
+	// Rollback after a failure (unread is nil): mark must still not be touched.
+	chg, ok = s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1}}, nil, "rollback")
+	require.True(t, ok)
+	assert.False(t, chg.UnreadReactionChanged)
+	c, _ = st.GetChat(1)
 	assert.Equal(t, 1, c.UnreadReactionsCount)
 }
 
@@ -289,7 +397,7 @@ func TestReactionWrites_NameTheirSource(t *testing.T) {
 	s := state.New(st)
 	st.AppendMessage(domain.Message{ID: 5, ChatID: 1})
 
-	s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1, IsChosen: true}}, false, "optimistic")
+	s.ApplyReactions(1, 5, []domain.Reaction{{Emoji: "👍", Count: 1, IsChosen: true}}, nil, "optimistic")
 	s.ApplyEdit(domain.Message{ID: 5, ChatID: 1, AppliedPosition: 10,
 		Reactions: []domain.Reaction{{Emoji: "👍", Count: 2}}})
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -32,6 +33,7 @@ func setupDispatcher(
 	log *zap.Logger,
 	shouldSuppress func(id int) bool,
 	names *nameCache,
+	telegramNow func() time.Time,
 ) {
 	var drops atomic.Int64
 
@@ -255,7 +257,7 @@ func setupDispatcher(
 			ChatID:          chatID,
 			MsgID:           upd.MsgID,
 			Reactions:       reactions,
-			ReactionsUnread: reactionsHaveUnread(upd.Reactions),
+			ReactionsUnread: reactionsUnread(upd.Reactions),
 			ReactionEmoji:   emoji,
 			ReactionDate:    date,
 		}:
@@ -343,7 +345,7 @@ func setupDispatcher(
 		case mustDeliver <- store.Event{
 			Kind:   store.EventMuteUpdate,
 			ChatID: chatID,
-			Muted:  mutedFromSettings(upd.NotifySettings),
+			Muted:  mutedFromSettings(upd.NotifySettings, telegramNow()),
 		}:
 		case <-ctx.Done():
 		}

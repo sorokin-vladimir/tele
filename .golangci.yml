@@ -47,7 +47,7 @@ linters:
     # //exhaustive:enforce.
     exhaustive:
       explicit-exhaustive: true
-      ignore-constants: "MediaKindCount"
+      ignore-constants: ["MediaKindCount"]
 
     forbidigo:
       analyze-types: true

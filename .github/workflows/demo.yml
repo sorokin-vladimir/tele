@@ -5,18 +5,20 @@ on:
   # release:
   #   types: [published]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   demo:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Pushes the recorded GIF back to the repository.
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@main
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # main
 
       - name: Install tele
         run: brew install sorokin-vladimir/tele/tele

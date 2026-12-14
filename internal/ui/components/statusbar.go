@@ -30,16 +30,14 @@ type StatusBar struct {
 	attachStaged bool
 	pickerOpen   bool
 	version      string // build version shown at the right edge, "" hides it
-	// clockSkew says the clock is too far off for Telegram (#277). It is apart
-	// from status because status is cleared on every key press, and this lasts
-	// until the skew is over.
-	clockSkew string
-	// throttle says Telegram asked to wait, and how long is left (#212); it
-	// lasts until the wait is over, as clockSkew does.
+	// throttle says Telegram asked to wait, and how long is left (#212). It is
+	// apart from status because status is cleared on every key press, and this
+	// lasts until the wait is over.
 	throttle string
 	// hostAway says the window's host is away and being waited for (#210),
-	// and lasts until it is back, as clockSkew does.
-	hostAway string
+	// and lasts until it is back, as throttle does.
+	hostAway      string
+	visualHasGaps bool
 }
 
 func NewStatusBar(width int) *StatusBar {
@@ -58,10 +56,9 @@ func (sb *StatusBar) SetAttachStaged(v bool)   { sb.attachStaged = v }
 func (sb *StatusBar) SetPickerOpen(v bool)     { sb.pickerOpen = v }
 func (sb *StatusBar) SetVersion(v string)      { sb.version = v }
 
-// SetClockSkew shows s right after the mode label until it is set to "".
-func (sb *StatusBar) SetClockSkew(s string) { sb.clockSkew = s }
+func (sb *StatusBar) SetVisualHasGaps(v bool) { sb.visualHasGaps = v }
 
-// SetThrottle shows s after the clock until it is set to "".
+// SetThrottle shows s after the host's absence until it is set to "".
 func (sb *StatusBar) SetThrottle(s string) { sb.throttle = s }
 
 // SetHostAway shows s right after the mode label until it is set to "".
@@ -113,9 +110,12 @@ func (sb *StatusBar) TickDownloadSpinner() {
 func (sb *StatusBar) View() string {
 	modeStyle := theme.S().ModeNormal
 	label := "NORMAL"
-	if sb.mode == keys.ModeInsert {
+	switch sb.mode {
+	case keys.ModeInsert:
 		modeStyle = theme.S().ModeInsert
 		label = "INSERT"
+	case keys.ModeVisual:
+		label = "VISUAL"
 	}
 
 	segs := []string{modeStyle.Render(label)}
@@ -125,9 +125,6 @@ func (sb *StatusBar) View() string {
 	// against the canvas, and the bar is a surface of its own.
 	if sb.hostAway != "" {
 		segs = append(segs, theme.S().Bar.Render(sb.hostAway))
-	}
-	if sb.clockSkew != "" {
-		segs = append(segs, theme.S().Bar.Render(sb.clockSkew))
 	}
 	if sb.throttle != "" {
 		segs = append(segs, theme.S().Bar.Render(sb.throttle))
@@ -214,6 +211,7 @@ type footerItem struct {
 	down, up      keys.Action // fiNav
 	keyword, text string      // fiLiteral
 	labelOverride string      // optional wording override (state-specific)
+	keyFirst      bool
 }
 
 // hints selects the profile for the current state and renders it. Wording is
@@ -256,6 +254,16 @@ func (sb *StatusBar) profile() []footerItem {
 			{kind: fiSingle, ctx: keys.ContextFolders, action: keys.ActionConfirm},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
 		}
+	case sb.activePane == "chat" && sb.mode == keys.ModeVisual:
+		items := []footerItem{{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionCopyMessage, keyFirst: true}}
+		if !sb.visualHasGaps {
+			items = append(items, footerItem{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionCopyWithNames, keyFirst: true})
+		}
+		return append(items,
+			footerItem{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionVisualMark, keyFirst: true},
+			footerItem{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionVisualSelect, keyFirst: true},
+			footerItem{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionNormal, labelOverride: "exit", keyFirst: true},
+		)
 	case sb.activePane == "chat" && sb.mode == keys.ModeInsert:
 		return []footerItem{
 			{kind: fiSingle, ctx: keys.ContextComposer, action: keys.ActionConfirm},
@@ -305,6 +313,9 @@ func (sb *StatusBar) renderFooterItem(it footerItem, accent lipgloss.Style) stri
 			}
 		}
 		key := sb.keyMap.KeyFor(it.ctx, it.action)
+		if it.keyFirst {
+			return hintKeyFirst(key, desc, accent)
+		}
 		return hintKey(key, desc, accent)
 	}
 }
@@ -315,6 +326,18 @@ func hintKey(key, desc string, accent lipgloss.Style) string {
 	}
 	text, spans := hintLayout(key, desc)
 	return applyAccent(text, spans, theme.S().Bar, accent)
+}
+
+func hintKeyFirst(key, desc string, accent lipgloss.Style) string {
+	if key == "" {
+		return ""
+	}
+	text, spans := keyFirstLayout(key, desc)
+	return applyAccent(text, spans, theme.S().Bar, accent)
+}
+
+func keyFirstLayout(key, desc string) (string, []span) {
+	return key + " " + desc, []span{{0, utf8.RuneCountInString(key)}}
 }
 
 func hintNav(downKey, upKey, desc string, accent lipgloss.Style) string {
@@ -374,7 +397,7 @@ func hintLayout(key, desc string) (string, []span) {
 		}
 	}
 	// Prefix form: accented key, then the plain word.
-	return key + " " + desc, []span{{0, utf8.RuneCountInString(key)}}
+	return keyFirstLayout(key, desc)
 }
 
 // wordRuneIndex returns the rune index of the first case-insensitive match of

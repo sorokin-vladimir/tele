@@ -19,15 +19,15 @@ import (
 // and someone who is has still not reached Telegram.
 const connectFailedAction = "Could not connect to Telegram"
 
-// isLoginQuit reports whether a key pressed on the login screen quits. Only a
-// quit binding that carries ctrl or alt does: a bare key such as q is a
+// isModifiedQuit reports whether a key is a quit binding that carries ctrl or
+// alt. On the login screen only such a key quits: a bare key such as q is a
 // character someone may be typing into the phone or password field, and on this
-// screen it goes to the field (#283).
-func (m RootModel) isLoginQuit(msg tea.KeyPressMsg) bool {
+// screen it goes to the field (#283). In Visual mode such a key leaves the mode.
+func (m RootModel) isModifiedQuit(msg tea.KeyPressMsg) bool {
 	if !msg.Mod.Contains(tea.ModCtrl) && !msg.Mod.Contains(tea.ModAlt) {
 		return false
 	}
-	return m.keyMap.Resolve(keys.ContextGlobal, msg.String()) == keys.ActionQuit
+	return m.keyMap.Resolve(keys.ContextGlobal, keys.NormalizeKey(msg.String())) == keys.ActionQuit
 }
 
 // loginQuitKey is the quit binding to name on the login screen: one that works
@@ -75,9 +75,6 @@ func (m RootModel) loginErrorText(cause, evidence string) string {
 // rendered on its own, so the centring pads between styled runs rather than
 // inside one.
 func (m RootModel) connectingText() string {
-	if m.clockSkew != 0 {
-		return m.clockSkewText()
-	}
 	body := theme.S().Body
 	if !m.login.Slow() {
 		return body.Render("connecting...")

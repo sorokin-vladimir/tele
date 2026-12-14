@@ -121,9 +121,6 @@ type RootModel struct {
 	// logPath is where this run's log is written, named on the login screen
 	// when something goes wrong there. Empty in tests.
 	logPath string
-	// clockSkew is how far the local clock is from Telegram's, zero when it is
-	// close enough to be accepted (#277).
-	clockSkew time.Duration
 	// throttleUntil is when the flood wait somebody's call ran into is over,
 	// and throttleTicking whether its countdown is running (#212).
 	throttleUntil   time.Time
@@ -566,6 +563,7 @@ func (m RootModel) SettleToastsForTest() {
 func (m RootModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := m.updateInner(msg)
 	rm := next.(RootModel)
+	rm.syncVisual()
 	// Reconcile Kitty placements after every event: the visible set may have
 	// changed (scroll, chat switch, new message, image load, resize), and only
 	// on-screen images should hold a placement (issue: burst transmit corrupts
@@ -750,6 +748,8 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, copyToClipboardCmd(text)
 		}
 		return m, nil
+	case components.CopySelectionRequest:
+		return m.copySelection(msg.WithNames)
 	case components.OpenTargetChosenMsg:
 		m.openPicker = nil
 		return m.openTarget(msg.Target)
@@ -853,7 +853,7 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return next, nil
 		}
 		if m.screen == ScreenLogin {
-			if m.isLoginQuit(msg) {
+			if m.isModifiedQuit(msg) {
 				return m, tea.Quit
 			}
 			if next, cmd, handled := m.handleBannedKey(msg); handled {

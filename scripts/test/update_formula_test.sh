@@ -8,7 +8,7 @@
 # index with `git diff --cached --quiet`. This test pins that behavior for the
 # three cases: new file, modified file, unchanged file.
 set -uo pipefail
-cd "$(git rev-parse --show-toplevel)"
+cd "$(git rev-parse --show-toplevel)" || exit 1
 
 fail=0
 check() { # check <description> <expected> <actual>
@@ -36,6 +36,8 @@ setup_tap() {
   git -C "$d" init -q
   git -C "$d" config user.name t
   git -C "$d" config user.email t@t
+  # A global commit.gpgsign would fail here: the test identity has no key.
+  git -C "$d" config commit.gpgsign false
   mkdir -p "$d/Formula"
   echo "old" > "$d/Formula/tele.rb"
   git -C "$d" add -A

@@ -224,6 +224,12 @@ func setupDispatcher(
 		if chatID == 0 {
 			return nil
 		}
+		// A private chat with a bot that has topics reports a topic read as a
+		// channel forum does, with the topic named: the topic is read again
+		// (#371). Without one, the chat itself was read, General included.
+		if upd.TopMsgID != 0 {
+			return topicsChanged(ctx, store.Event{ChatID: chatID, MsgIDs: []int{upd.TopMsgID}})
+		}
 		select {
 		case mustDeliver <- store.Event{Kind: store.EventReadInbox, ChatID: chatID, ReadMaxID: upd.MaxID}:
 		case <-ctx.Done():
@@ -292,10 +298,11 @@ func setupDispatcher(
 		return nil
 	})
 
+	// Somebody typing in a bot's topics is typing in one of them (#371).
 	dispatcher.OnUserTyping(func(ctx context.Context, e tg.Entities, upd *tg.UpdateUserTyping) error {
 		action := convertTypingAction(upd.Action)
 		select {
-		case droppable <- store.Event{Kind: store.EventTyping, ChatID: upd.UserID, TypingAction: action}:
+		case droppable <- store.Event{Kind: store.EventTyping, ChatID: upd.UserID, TopicID: upd.TopMsgID, TypingAction: action}:
 		default:
 			logDrop("user_typing")
 		}

@@ -11,6 +11,12 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Added
+
+- A private chat with a bot that has topics (threaded mode) opens through
+  its topic list, as a forum does, including from the bot's profile. Its
+  read and typing updates name the topic they belong to (#371).
+
 ## [2.1.8] - 2026-12-13
 
 ### Added

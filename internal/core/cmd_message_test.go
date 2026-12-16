@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/sorokin-vladimir/tele/internal/core/state"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/store"
 	"github.com/sorokin-vladimir/tele/internal/telerr"
@@ -114,8 +115,12 @@ func TestDeleteMessages_EmptySelectionIsANoop(t *testing.T) {
 	seedNumbered(st, 2)
 	key := domain.HistoryKey{ChatID: 1}
 	before := st.Messages(key)
+	o.state.OnChange(func(state.Change) {
+		t.Error("an empty deletion must not trigger a window rebuild")
+	})
 
 	require.NoError(t, o.DeleteMessages(context.Background(), key.ChatID, nil, true))
+	require.NoError(t, o.DeleteMessages(context.Background(), key.ChatID, []int{}, true))
 	assert.Empty(t, c.deleteCalls)
 	assert.Equal(t, before, st.Messages(key))
 }

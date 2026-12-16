@@ -215,6 +215,7 @@ const deleteBatchSize = 100
 // batches of at most deleteBatchSize, one after another and in the order
 // given. The first refusal stops the run: the refused batch and the batches
 // not yet sent come back, the ones already deleted stay deleted.
+// An empty list of IDs leaves the window untouched and sends no request.
 func (o *Owner) DeleteMessages(ctx context.Context, chatID int64, msgIDs []int, revoke bool) error {
 	if len(msgIDs) == 0 {
 		return nil

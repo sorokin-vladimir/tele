@@ -85,7 +85,7 @@ func TestBuildEditPreview_MultilineUsesFirstLine(t *testing.T) {
 
 func TestBuildReplyPreview_CJKSnippetTruncated(t *testing.T) {
 	// 25 CJK chars = 50 visual cols > 39 limit, but len(runes)=25 < 40, so
-	// rune-based code does NOT truncate. runewidth-based code must.
+	// rune-counting code does NOT truncate. The cell-counting code must.
 	msg := domain.Message{SenderName: "Bob", Text: strings.Repeat("中", 25)}
 	preview := components.BuildReplyPreview(msg)
 	assert.Contains(t, preview, "…")

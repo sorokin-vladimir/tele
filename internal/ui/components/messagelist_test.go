@@ -1173,7 +1173,7 @@ func TestMessageList_SenderColor_DarkVsLight(t *testing.T) {
 func TestMessageList_ReplyPreview_CJKSenderNameTruncated(t *testing.T) {
 	// 30 CJK chars = 60 visual cols, far wider than any bubble content width.
 	// Rune-count (30) is below the budget computed from actualW (e.g. ~20), so
-	// the current rune-based code does NOT truncate. runewidth-based code must.
+	// the rune-counting code does NOT truncate. The cell-counting code must.
 	now := time.Now()
 	ml := components.NewMessageList(40, 80)
 	ml.SetMessages([]domain.Message{
@@ -1857,4 +1857,46 @@ func TestSetOutbox_AStateChangeDoesNotYankTheViewport(t *testing.T) {
 	}})
 
 	assert.Equal(t, before, ml.View(), "a reader scrolled up must stay where they are")
+}
+
+func TestMessageList_VS16EmojiBubbleBordersAligned(t *testing.T) {
+	now := time.Now()
+	ml := components.NewMessageList(12, 80)
+	ml.SetMessages([]domain.Message{
+		{
+			ID:     1,
+			ChatID: 1,
+			Text:   "• ⚙️ `run_command: test` (1.3s)\n• 📄 `read_file`",
+			Date:   now,
+		},
+		{
+			ID:           2,
+			ChatID:       1,
+			Text:         "ok",
+			ReplyToMsgID: 1,
+			Date:         now,
+		},
+	})
+	lines := strings.Split(ml.View(), "\n")
+
+	// Rows inside message 1's bubble (run_command with ⚙️ and read_file with
+	// 📄) are cut and padded by the same width rule, so they end in one column,
+	// and so does the reply preview that quotes the ⚙️ row.
+	var msg1Widths, msg2Widths []int
+	for _, l := range lines {
+		plain := stripANSI(l)
+		w := lipgloss.Width(strings.TrimRight(plain, " "))
+		switch {
+		case strings.Contains(plain, "▌"):
+			msg2Widths = append(msg2Widths, w)
+		case strings.Contains(plain, "ok"):
+			msg2Widths = append(msg2Widths, w)
+		case strings.Contains(plain, "run_command") || strings.Contains(plain, "read_file"):
+			msg1Widths = append(msg1Widths, w)
+		}
+	}
+	require.Len(t, msg1Widths, 2)
+	assert.Equal(t, msg1Widths[1], msg1Widths[0], "a VS16 row must end where the row without one does")
+	require.GreaterOrEqual(t, len(msg2Widths), 2)
+	assert.Equal(t, msg2Widths[len(msg2Widths)-1], msg2Widths[0], "a reply preview quoting a VS16 row keeps the bubble's right border aligned")
 }

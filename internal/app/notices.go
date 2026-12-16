@@ -21,8 +21,9 @@ const noticeDelay = 7 * time.Second
 // host's to know: a client that only attaches to another tele's host passes
 // false for both, since the window of the tele that moved the state said so.
 // offer is the service this tele could install, nil when there is none to
-// offer.
-func StartupNotices(stateDir string, stateMoved, sessionPinned bool, offer *ServiceOffer) []notices.Notice {
+// offer. repo is the old package repository line found on this machine, if
+// any.
+func StartupNotices(stateDir string, stateMoved, sessionPinned bool, offer *ServiceOffer, repo OldRepo) []notices.Notice {
 	out := []notices.Notice{
 		{
 			ID:    "second-window-v2.0",
@@ -54,10 +55,36 @@ func StartupNotices(stateDir string, stateMoved, sessionPinned bool, offer *Serv
 				"hold the session and the database.",
 		})
 	}
+	if repo.File != "" {
+		out = append(out, repo.notice())
+	}
 	if offer != nil {
 		out = append(out, offer.notice())
 	}
 	return out
+}
+
+// signedPackagesDoc says what replaces each old repository line.
+const signedPackagesDoc = "https://github.com/sorokin-vladimir/tele/blob/main/docs/signed-packages.md"
+
+// notice tells the person to replace the old line. A file that could not be
+// read may hold a new line already, so then it says so (#342).
+func (r OldRepo) notice() notices.Notice {
+	body := "tele's packages are now signed. " + r.File + " still holds tele's old " +
+		"repository line: it installs tele with no check and will stop working. " +
+		"What to put in its place: " + signedPackagesDoc
+	if r.Unsure {
+		body = "tele's packages are now signed. If you added tele's repository by the " +
+			"old instructions, that line installs tele with no check and will stop " +
+			"working. " + r.File + " could not be read to tell. " +
+			"What to put in its place: " + signedPackagesDoc
+	}
+	return notices.Notice{
+		ID:    "signed-packages-v2.1.7",
+		Title: "Replace tele's package repository line",
+		Delay: noticeDelay,
+		Body:  body,
+	}
 }
 
 // ServiceOffer is a service a tele that hosts can install for its config: App
@@ -87,7 +114,7 @@ func (o ServiceOffer) notice() notices.Notice {
 // account's database, for carrying over into the file once.
 func noticeIDs() []string {
 	ids := []string{"single-instance-v1.10"}
-	for _, n := range StartupNotices("", true, true, nil) {
+	for _, n := range StartupNotices("", true, true, nil, OldRepo{}) {
 		ids = append(ids, n.ID)
 	}
 	return ids

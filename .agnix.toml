@@ -4,4 +4,4 @@ tools = ["claude-code"]
 [rules]
 # No version on purpose: without one, Claude Code takes each commit as a new
 # version of the plugin, so users get updates without a manual bump.
-disabled_rules = ["CC-PL-004"]
+disabled_rules = ["CC-PL-026"]

@@ -83,6 +83,30 @@ func TestTruncateMetadataPreservesStylesAndClusters(t *testing.T) {
 	require.Equal(t, open+"ab…"+close, TruncateText(open+"abcdef"+close, 3))
 }
 
+func TestTruncateTextKeepsWholeClusters(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		text  string
+		width int
+		want  string
+	}{
+		{"keycap too wide for the ellipsis", "2\U0000FE0F\U000020E3abc", 2, "…"},
+		{"keycap kept whole", "2\U0000FE0F\U000020E3abc", 3, "2\U0000FE0F\U000020E3…"},
+		{"combining accent", "e\U00000301abc", 2, "e\U00000301…"},
+		{"wide CJK", "中文abc", 3, "中…"},
+		{"ZWJ sequence", "\U0001F469\U0000200D\U0001F4BBabc", 3, "\U0001F469\U0000200D\U0001F4BB…"},
+		{"one cell", "abc", 1, "…"},
+		{"zero width", "abc", 0, ""},
+		{"negative width", "abc", -1, ""},
+		{"keycap that fits", "2\U0000FE0F\U000020E3", 2, "2\U0000FE0F\U000020E3"},
+		{"conjunct that fits", "क्ष", 10, "क्ष"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, TruncateText(tc.text, tc.width))
+		})
+	}
+}
+
 func TestBareMediaMetadataUsesContentBudget(t *testing.T) {
 	for _, kind := range []domain.MediaKind{domain.MediaSticker, domain.MediaVideoNote} {
 		for _, width := range []int{30, 40, 80} {

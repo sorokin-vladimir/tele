@@ -125,7 +125,7 @@ check "bundle: cosign refusal fails" "fail" \
 said=$(FAKE_COSIGN_EXIT=1 PATH="$fakebin:$PATH" \
   verify_bundle "$work/checksums.txt" "$work/checksums.txt.sigstore.json" 2>&1)
 check "bundle: a refusal shows what cosign said" "yes" \
-  "$(printf '%s\n' "$said" | grep -q 'fake cosign says no' && echo yes || echo no)"
+  "$(grep -q 'fake cosign says no' <<<"$said" && echo yes || echo no)"
 
 # --- verify_download: the whole policy over a downloaded release dir ---
 # Prints "ok" on success, "fail" on refusal; the warning goes to stderr.

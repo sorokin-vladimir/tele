@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
 	"github.com/stretchr/testify/assert"
@@ -89,6 +90,19 @@ func TestBuildReplyPreview_CJKSnippetTruncated(t *testing.T) {
 	msg := domain.Message{SenderName: "Bob", Text: strings.Repeat("中", 25)}
 	preview := components.BuildReplyPreview(msg)
 	assert.Contains(t, preview, "…")
+}
+
+func TestBuildPreview_AKeycapSnippetFitsTheBar(t *testing.T) {
+	msg := domain.Message{SenderName: "Bob", Text: strings.Repeat("2\U0000FE0F\U000020E3", 30)}
+	for name, preview := range map[string]string{
+		"reply": components.BuildReplyPreview(msg),
+		"edit":  components.BuildEditPreview(msg),
+	} {
+		_, snippet, _ := strings.Cut(preview, "\n")
+		assert.Contains(t, snippet, "…", name)
+		// The two cells of the quote bar, then at most 39 of text.
+		assert.LessOrEqual(t, lipgloss.Width(snippet), 41, name)
+	}
 }
 
 func TestBuildEditPreview_CJKSnippetTruncated(t *testing.T) {

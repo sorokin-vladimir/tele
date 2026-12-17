@@ -453,6 +453,27 @@ func TestMessageSearch_OpensAskingForAQuery(t *testing.T) {
 	assert.Contains(t, last, "close")
 }
 
+// A match on part of an emoji marks all of it: a style changing inside the
+// sequence would break it into separate characters.
+func TestMessageSearch_AMatchInsideAnEmojiMarksItWhole(t *testing.T) {
+	const keycap = "2\U0000FE0F\U000020E3"
+	m := screens.NewMessageSearchModel(aliceHere, 60, 20, keys.DefaultKeyMap())
+	found := project.FoundMessage{
+		Chat:    "Alice",
+		Message: domain.Message{ID: 1, Text: "step " + keycap + " is next", Date: searchNow},
+	}
+	m = answered(t, m, "2", found, found)
+
+	// The first result is selected and underlines its match, the second is not.
+	lines := strings.Split(m.View(), "\n")
+	require.Greater(t, len(lines), 7)
+	underlined := ansi.SGR(ansi.AttrUnderline)
+	assert.Contains(t, lines[4], keycap)
+	assert.Contains(t, lines[4], underlined)
+	assert.Contains(t, lines[7], keycap)
+	assert.NotContains(t, lines[7], underlined)
+}
+
 func TestMessageSearch_VS16EmojiResultFitsFrame(t *testing.T) {
 	m := screens.NewMessageSearchModel(aliceHere, 44, 20, keys.DefaultKeyMap())
 	m = answered(t, m, "run", project.FoundMessage{

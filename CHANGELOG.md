@@ -15,6 +15,9 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 - Titles and snippets with VS16 emoji, such as `⚙️`, are cut and padded by
   the same width rule, so their right borders stay aligned (#374).
+- Long quotes, forward names and file names with keycap emoji, such as `2️⃣`,
+  no longer push the right border out (#374).
+- A message search match on part of an emoji highlights the whole emoji (#374).
 
 ## [2.1.8] - 2026-12-13
 

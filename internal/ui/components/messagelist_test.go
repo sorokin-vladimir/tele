@@ -1869,34 +1869,73 @@ func TestMessageList_VS16EmojiBubbleBordersAligned(t *testing.T) {
 			Text:   "• ⚙️ `run_command: test` (1.3s)\n• 📄 `read_file`",
 			Date:   now,
 		},
-		{
-			ID:           2,
-			ChatID:       1,
-			Text:         "ok",
-			ReplyToMsgID: 1,
-			Date:         now,
-		},
 	})
 	lines := strings.Split(ml.View(), "\n")
 
-	// Rows inside message 1's bubble (run_command with ⚙️ and read_file with
-	// 📄) are cut and padded by the same width rule, so they end in one column,
-	// and so does the reply preview that quotes the ⚙️ row.
-	var msg1Widths, msg2Widths []int
+	// Rows with ⚙️ and 📄 are cut and padded by the same width rule, so they
+	// end in one column.
+	var widths []int
 	for _, l := range lines {
 		plain := stripANSI(l)
-		w := lipgloss.Width(strings.TrimRight(plain, " "))
-		switch {
-		case strings.Contains(plain, "▌"):
-			msg2Widths = append(msg2Widths, w)
-		case strings.Contains(plain, "ok"):
-			msg2Widths = append(msg2Widths, w)
-		case strings.Contains(plain, "run_command") || strings.Contains(plain, "read_file"):
-			msg1Widths = append(msg1Widths, w)
+		if strings.Contains(plain, "run_command") || strings.Contains(plain, "read_file") {
+			widths = append(widths, lipgloss.Width(strings.TrimRight(plain, " ")))
 		}
 	}
-	require.Len(t, msg1Widths, 2)
-	assert.Equal(t, msg1Widths[1], msg1Widths[0], "a VS16 row must end where the row without one does")
-	require.GreaterOrEqual(t, len(msg2Widths), 2)
-	assert.Equal(t, msg2Widths[len(msg2Widths)-1], msg2Widths[0], "a reply preview quoting a VS16 row keeps the bubble's right border aligned")
+	require.Len(t, widths, 2)
+	assert.Equal(t, widths[1], widths[0], "a VS16 row must end where the row without one does")
+}
+
+// A preview too long for the bubble is cut to it, whatever the emoji in it:
+// its rows end in the column the message's own row ends in.
+func TestMessageList_ACutPreviewKeepsTheBubbleBorder(t *testing.T) {
+	const (
+		gear   = "\U00002699\U0000FE0F "
+		keycap = "2\U0000FE0F\U000020E3 "
+	)
+	now := time.Now()
+	for _, emoji := range []struct{ name, text string }{
+		{"VS16", strings.Repeat(gear, 60)},
+		{"keycap", strings.Repeat(keycap, 60)},
+	} {
+		for _, preview := range []struct {
+			name string
+			msgs []domain.Message
+		}{
+			{"quoted text", []domain.Message{
+				{ID: 1, ChatID: 1, SenderName: "Ann", Text: emoji.text, Date: now},
+				{ID: 2, ChatID: 1, Text: "ok", ReplyToMsgID: 1, Date: now},
+			}},
+			{"quoted sender", []domain.Message{
+				{ID: 1, ChatID: 1, SenderName: emoji.text, Text: "hi", Date: now},
+				{ID: 2, ChatID: 1, Text: "ok", ReplyToMsgID: 1, Date: now},
+			}},
+			{"forward origin", []domain.Message{
+				{ID: 2, ChatID: 1, Text: "ok", Forward: &domain.ForwardInfo{From: emoji.text}, Date: now},
+			}},
+		} {
+			t.Run(emoji.name+"/"+preview.name, func(t *testing.T) {
+				ml := components.NewMessageList(20, 80)
+				ml.SetMessages(preview.msgs)
+
+				own, cut := 0, 0
+				var rows []int
+				for _, l := range strings.Split(ml.View(), "\n") {
+					plain := stripANSI(l)
+					w := lipgloss.Width(strings.TrimRight(plain, " "))
+					switch {
+					case strings.Contains(plain, "▌"):
+						rows = append(rows, w)
+						if strings.Contains(plain, "…") {
+							cut++
+						}
+					case strings.Contains(plain, "ok"):
+						own = w
+					}
+				}
+				require.Len(t, rows, 2)
+				require.Equal(t, 1, cut, "the preview must be long enough to be cut")
+				assert.Equal(t, []int{own, own}, rows)
+			})
+		}
+	}
 }

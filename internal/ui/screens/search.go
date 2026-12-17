@@ -485,7 +485,7 @@ func (m *SearchModel) View() string {
 	if m.forwardMsgID != 0 && m.phase == forwardComment {
 		// A title has no caret to keep visible, so it cuts at the tail (unlike
 		// inputLine, which windows to it).
-		title := xansi.Truncate("Comment to "+m.target.Title, inner, "…")
+		title := components.TruncateText("Comment to "+m.target.Title, inner)
 		promptLine := inputLine(m.comment, inner)
 		lines := []string{
 			theme.S().Body.Render(title),

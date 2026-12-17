@@ -13,6 +13,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ### Fixed
 
+- Titles and snippets with VS16 emoji, such as `⚙️`, are cut and padded by
+  the same width rule, so their right borders stay aligned (#374).
 - Notifications respect the account's default notification settings. A chat
   muted through the account's defaults for its kind — all groups, all
   channels, or all private chats — stayed loud unless its own notify settings

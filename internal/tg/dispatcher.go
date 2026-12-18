@@ -326,12 +326,22 @@ func setupDispatcher(
 	// flag in sync at runtime so notifications and the chat list stay correct
 	// without a restart. NotifySettings is a generic (non-pts) update, so it is
 	// safe to handle via the dispatcher.
+	//
+	// The account's default settings (NotifyUsers/NotifyChats/NotifyBroadcasts)
+	// are what a chat without settings of its own follows, and are delivered as
+	// their own update; a chat's settings arrive as NotifyPeer, a topic's as
+	// NotifyForumTopic. A topic's is read again with the topic, like everything
+	// else about it (#275).
 	dispatcher.OnNotifySettings(func(ctx context.Context, e tg.Entities, upd *tg.UpdateNotifySettings) error {
-		// We track per-chat and per-topic mute state; global category defaults
-		// (NotifyUsers/NotifyChats/NotifyBroadcasts) are ignored. A topic's is
-		// read again with the topic, like everything else about it (#275).
-		if nt, ok := upd.Peer.(*tg.NotifyForumTopic); ok {
-			return topicsChanged(ctx, store.Event{ChatID: peerIDFromPeer(nt.Peer), MsgIDs: []int{nt.TopMsgID}})
+		switch peer := upd.Peer.(type) {
+		case *tg.NotifyUsers:
+			return notifyScope(ctx, mustDeliver, domain.NotifyScopeUsers, upd.NotifySettings, telegramNow)
+		case *tg.NotifyChats:
+			return notifyScope(ctx, mustDeliver, domain.NotifyScopeChats, upd.NotifySettings, telegramNow)
+		case *tg.NotifyBroadcasts:
+			return notifyScope(ctx, mustDeliver, domain.NotifyScopeBroadcasts, upd.NotifySettings, telegramNow)
+		case *tg.NotifyForumTopic:
+			return topicsChanged(ctx, store.Event{ChatID: peerIDFromPeer(peer.Peer), MsgIDs: []int{peer.TopMsgID}})
 		}
 		np, ok := upd.Peer.(*tg.NotifyPeer)
 		if !ok {
@@ -341,11 +351,13 @@ func setupDispatcher(
 		if chatID == 0 {
 			return nil
 		}
+		muted, own := mutedFromSettings(upd.NotifySettings, telegramNow())
 		select {
 		case mustDeliver <- store.Event{
-			Kind:   store.EventMuteUpdate,
-			ChatID: chatID,
-			Muted:  mutedFromSettings(upd.NotifySettings, telegramNow()),
+			Kind:    store.EventMuteUpdate,
+			ChatID:  chatID,
+			Muted:   muted,
+			MuteOwn: own,
 		}:
 		case <-ctx.Done():
 		}

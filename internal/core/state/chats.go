@@ -41,17 +41,45 @@ func (s *State) ApplyPresence(userID int64, online bool) (Change, bool) {
 	return c, true
 }
 
-// ApplyMute records a mute toggled on another device. Reports false for an
-// unknown chat or an unchanged flag.
-func (s *State) ApplyMute(chatID int64, muted bool) (Change, bool) {
+// ApplyMute records a mute toggled on another device. own reports whether the
+// chat carries its own notify settings after the change: when it does, the
+// chat keeps them whatever the account defaults say; when it does not, the
+// chat follows the account's default settings for its kind. Reports false for
+// an unknown chat or an unchanged state.
+func (s *State) ApplyMute(chatID int64, muted, own bool) (Change, bool) {
 	chat, ok := s.st.GetChat(chatID)
-	if !ok || chat.IsMuted == muted {
+	if !ok {
 		return Change{}, false
 	}
-	s.st.SetChatMuted(chatID, muted)
-	c := Change{Kind: ChangeMute, ChatID: chatID, Muted: muted}
+	effective := muted
+	if !own {
+		effective = s.st.NotifyScopeMute(domain.NotifyScopeForPeer(chat.Peer))
+	}
+	if chat.IsMuted == effective && chat.MuteOwn == own {
+		return Change{}, false
+	}
+	s.st.SetChatMute(chatID, effective, own)
+	c := Change{Kind: ChangeMute, ChatID: chatID, Muted: effective}
 	s.commit(c)
 	return c, true
+}
+
+// ApplyNotifyScope records the account's default mute for one scope and
+// recomputes the effective mute of every chat that follows it: chats that
+// carry notify settings of their own keep them, the rest take the scope's.
+// Commits one Change for the whole pass, like the other bulk loads.
+func (s *State) ApplyNotifyScope(scope domain.NotifyScope, muted bool) {
+	s.st.SetNotifyScopeMute(scope, muted)
+	for _, chat := range s.st.Chats() {
+		if chat.MuteOwn || domain.NotifyScopeForPeer(chat.Peer) != scope {
+			continue
+		}
+		if chat.IsMuted == muted {
+			continue
+		}
+		s.st.SetChatMute(chat.ID, muted, false)
+	}
+	s.commit(Change{Kind: ChangeNotifyScope, ChatID: 0})
 }
 
 // ApplyReactionsRead clears a chat's unread-reaction badge.

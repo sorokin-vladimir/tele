@@ -125,7 +125,7 @@ func TestAttachment_EachClientHearsItsOwnSubscriptions(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go o.RunUpdates(ctx)
-	events <- store.Event{Kind: store.EventMuteUpdate, ChatID: 1, Muted: true}
+	events <- store.Event{Kind: store.EventMuteUpdate, ChatID: 1, Muted: true, MuteOwn: true}
 
 	for _, c := range []*Attachment{a, b} {
 		d, ok := recvDelta(t, c)
@@ -177,7 +177,7 @@ func TestAttachment_AStalledClientDoesNotStarveAnother(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go o.RunUpdates(ctx)
-	events <- store.Event{Kind: store.EventMuteUpdate, ChatID: 1, Muted: true}
+	events <- store.Event{Kind: store.EventMuteUpdate, ChatID: 1, Muted: true, MuteOwn: true}
 
 	d, ok := recvDelta(t, live)
 	require.True(t, ok, "the live client is not held back by the stalled one")
@@ -210,7 +210,7 @@ func TestAttachment_ADetachedClientHearsNothing(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go o.RunUpdates(ctx)
-	events <- store.Event{Kind: store.EventMuteUpdate, ChatID: 1, Muted: true}
+	events <- store.Event{Kind: store.EventMuteUpdate, ChatID: 1, Muted: true, MuteOwn: true}
 
 	assert.True(t, silent[project.Delta](t, a))
 }

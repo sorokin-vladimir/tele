@@ -17,8 +17,16 @@ const (
 	EventUserPresence
 	EventTyping
 	// EventMuteUpdate reports that a chat's mute state changed server-side
-	// (e.g. muted/unmuted from another device).
+	// (e.g. muted/unmuted from another device). Muted carries the state and
+	// MuteOwn whether the chat carries its own notify settings: a chat
+	// without them follows the account's default settings for its kind
+	// (see store.NotifyScopeMute).
 	EventMuteUpdate
+	// EventNotifyScope reports that one of the account's default notification
+	// settings changed (e.g. the settings for all channels). Every chat that
+	// carries no notify settings of its own follows it. The scope is in
+	// Event.Scope and the state in Event.Muted.
+	EventNotifyScope
 	// EventEditMessage reports that a message was edited on another client.
 	// The updated message is carried in Event.Message.
 	EventEditMessage
@@ -63,6 +71,11 @@ type Event struct {
 	Online        bool
 	TypingAction  domain.TypingAction
 	Muted         bool
+	// MuteOwn reports whether the chat of an EventMuteUpdate carries its own
+	// notify settings (see EventMuteUpdate).
+	MuteOwn bool
+	// Scope names the account default settings an EventNotifyScope is about.
+	Scope domain.NotifyScope
 	// Draft carries the new draft text for EventDraftMessage.
 	Draft string
 	// TopicsPage asks for a forum's first page of topics to be read again, for

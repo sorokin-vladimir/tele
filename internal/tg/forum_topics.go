@@ -204,9 +204,11 @@ func parseForumTopics(res *tg.MessagesForumTopics, chatID int64, telegramNow tim
 				topic.Draft = d.Message
 			}
 			if _, own := t.NotifySettings.GetMuteUntil(); own {
-				topic.Mute = domain.TopicUnmuted
-				if mutedFromSettings(t.NotifySettings, telegramNow) {
+				muted, _ := mutedFromSettings(t.NotifySettings, telegramNow)
+				if muted {
 					topic.Mute = domain.TopicMuted
+				} else {
+					topic.Mute = domain.TopicUnmuted
 				}
 			}
 			if m, ok := selectMessageByID(msgs, t.TopMessage); ok {

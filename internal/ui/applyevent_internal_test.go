@@ -205,7 +205,7 @@ func (o *ownerStub) SetMuted(_ context.Context, h domain.HistoryKey, muted bool)
 	if o.err != nil {
 		return o.err
 	}
-	o.state.ApplyMute(chatID, muted)
+	o.state.ApplyMute(chatID, muted, true)
 	return nil
 }
 

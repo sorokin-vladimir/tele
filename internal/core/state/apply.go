@@ -25,7 +25,10 @@ func Apply(s *State, evt store.Event) (Change, bool) {
 	case store.EventUserPresence:
 		return s.ApplyPresence(evt.ChatID, evt.Online)
 	case store.EventMuteUpdate:
-		return s.ApplyMute(evt.ChatID, evt.Muted)
+		return s.ApplyMute(evt.ChatID, evt.Muted, evt.MuteOwn)
+	case store.EventNotifyScope:
+		s.ApplyNotifyScope(evt.Scope, evt.Muted)
+		return Change{}, true
 	case store.EventDraftMessage:
 		return s.ApplyDraft(evt.ChatID, evt.TopicID, evt.Draft)
 	case store.EventTyping:

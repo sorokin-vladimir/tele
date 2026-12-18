@@ -12,7 +12,7 @@ import (
 func (s *SQLiteStore) loadChats() error {
 	rows, err := s.db.Query(`SELECT id, title, peer_type, peer_access_hash, pinned,
 		unread_count, read_inbox_max_id, read_outbox_max_id, last_message,
-		is_contact, is_bot, is_muted, online, unread_mark, is_archived,
+		is_contact, is_bot, is_muted, mute_own, online, unread_mark, is_archived,
 		unread_reactions_count, unread_mentions_count, is_forum, username FROM chats`)
 	if err != nil {
 		return err
@@ -21,11 +21,11 @@ func (s *SQLiteStore) loadChats() error {
 	for rows.Next() {
 		var c domain.Chat
 		var lastMsgJSON []byte
-		var pinned, isContact, isBot, isMuted, online, unreadMark, isArchived, isForum int
+		var pinned, isContact, isBot, isMuted, muteOwn, online, unreadMark, isArchived, isForum int
 		err := rows.Scan(
 			&c.ID, &c.Title, &c.Peer.Type, &c.Peer.AccessHash,
 			&pinned, &c.UnreadCount, &c.ReadInboxMaxID, &c.ReadOutboxMaxID,
-			&lastMsgJSON, &isContact, &isBot, &isMuted, &online,
+			&lastMsgJSON, &isContact, &isBot, &isMuted, &muteOwn, &online,
 			&unreadMark, &isArchived, &c.UnreadReactionsCount, &c.UnreadMentionsCount,
 			&isForum, &c.Username,
 		)
@@ -37,6 +37,7 @@ func (s *SQLiteStore) loadChats() error {
 		c.IsContact = isContact == 1
 		c.IsBot = isBot == 1
 		c.IsMuted = isMuted == 1
+		c.MuteOwn = muteOwn == 1
 		c.Online = online == 1
 		c.UnreadMark = unreadMark == 1
 		c.IsArchived = isArchived == 1
@@ -73,13 +74,13 @@ func (s *SQLiteStore) persistChat(c domain.Chat) {
 	_, err := s.db.Exec(`INSERT OR REPLACE INTO chats
 		(id, title, peer_type, peer_access_hash, pinned, unread_count,
 		 read_inbox_max_id, read_outbox_max_id, last_message,
-		 is_contact, is_bot, is_muted, online, unread_mark, is_archived,
+		 is_contact, is_bot, is_muted, mute_own, online, unread_mark, is_archived,
 		 unread_reactions_count, unread_mentions_count, is_forum, username)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.ID, c.Title, c.Peer.Type, c.Peer.AccessHash,
 		boolInt(c.Pinned), c.UnreadCount, c.ReadInboxMaxID, c.ReadOutboxMaxID,
 		lastMsgJSON,
-		boolInt(c.IsContact), boolInt(c.IsBot), boolInt(c.IsMuted), boolInt(c.Online),
+		boolInt(c.IsContact), boolInt(c.IsBot), boolInt(c.IsMuted), boolInt(c.MuteOwn), boolInt(c.Online),
 		boolInt(c.UnreadMark), boolInt(c.IsArchived), c.UnreadReactionsCount, c.UnreadMentionsCount,
 		boolInt(c.IsForum), c.Username,
 	)
@@ -88,9 +89,27 @@ func (s *SQLiteStore) persistChat(c domain.Chat) {
 	}
 }
 
-// SetChatMuted updates the mute flag for a chat and persists it.
-func (s *SQLiteStore) SetChatMuted(chatID int64, muted bool) {
-	s.setChatField(chatID, func(c *domain.Chat) { c.IsMuted = muted })
+// SetChatMute records a chat's effective mute state: Muted is what
+// notifications follow, and MuteOwn whether the chat carries its own
+// notify settings (as opposed to following the account's default settings
+// for its kind).
+func (s *SQLiteStore) SetChatMute(chatID int64, muted bool, own bool) {
+	s.setChatField(chatID, func(c *domain.Chat) { c.IsMuted = muted; c.MuteOwn = own })
+}
+
+// NotifyScopeMute reports the account's default mute for a scope: the
+// settings a chat without notify settings of its own follows.
+func (s *SQLiteStore) NotifyScopeMute(scope domain.NotifyScope) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.scopeMute[scope]
+}
+
+// SetNotifyScopeMute records the account's default mute for a scope.
+func (s *SQLiteStore) SetNotifyScopeMute(scope domain.NotifyScope, muted bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.scopeMute[scope] = muted
 }
 
 // SetChatUnreadMark updates the manual unread-mark flag and persists it.

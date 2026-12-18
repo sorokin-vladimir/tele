@@ -52,6 +52,10 @@ const (
 	// ChangeTopics reports that what is known about a forum's topics changed:
 	// a page or a topic was read from Telegram, or a topic was deleted (#275).
 	ChangeTopics
+	// ChangeNotifyScope reports that the account's default notification
+	// settings changed: the mute flag of every chat that follows them was
+	// recomputed, so every chat-list window is rebuilt.
+	ChangeNotifyScope
 )
 
 // Change describes one applied difference in domain state, carrying what a

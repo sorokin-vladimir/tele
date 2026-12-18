@@ -42,6 +42,10 @@ func (s *stubConn) GetDialogs(context.Context) ([]domain.Chat, error) {
 	return s.dialogs, nil
 }
 
+func (s *stubConn) GetNotifyDefaults(context.Context) ([]internaltg.NotifyDefaults, error) {
+	return nil, nil
+}
+
 func (s *stubConn) Connect(context.Context, *internaltg.AuthFlow, chan<- struct{}, func(domain.User)) error {
 	return nil
 }
@@ -117,7 +121,7 @@ func TestOwner_UnsubscribedClientGetsNothing(t *testing.T) {
 	defer cancel()
 	go o.RunUpdates(ctx)
 
-	events <- store.Event{Kind: store.EventMuteUpdate, ChatID: 1, Muted: true}
+	events <- store.Event{Kind: store.EventMuteUpdate, ChatID: 1, Muted: true, MuteOwn: true}
 
 	_, more := recvDelta(t, testClient(o))
 	assert.False(t, more, "an unsubscribed window must cost nothing")

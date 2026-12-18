@@ -36,6 +36,10 @@ func (c loginConn) GetDialogFilters(context.Context) ([]domain.FolderFilter, err
 	return c.folders, nil
 }
 
+func (loginConn) GetNotifyDefaults(context.Context) ([]internaltg.NotifyDefaults, error) {
+	return nil, nil
+}
+
 func (loginConn) Connect(context.Context, *internaltg.AuthFlow, chan<- struct{}, func(domain.User)) error {
 	return nil
 }

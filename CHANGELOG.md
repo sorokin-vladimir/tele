@@ -11,6 +11,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+## [2.1.9] - 2026-12-18
+
 ### Fixed
 
 - Titles and snippets with VS16 emoji, such as `⚙️`, are cut and padded by

@@ -14,7 +14,7 @@ import (
 
 // escapable lists the characters a backslash may escape. A backslash before any
 // other character stays literal, so Windows paths and regexes survive untouched.
-const escapable = "*_~+[]()`\\"
+const escapable = "*_~+[]()`\\|"
 
 // UTF16Len returns the number of UTF-16 code units in s.
 func UTF16Len(s string) int {
@@ -135,6 +135,7 @@ var markers = []marker{
 	{"__", "italic"},
 	{"~~", "strike"},
 	{"++", "underline"},
+	{"||", "spoiler"},
 }
 
 // markerAt reports the marker opening at i. An opener must be followed by a
@@ -361,7 +362,7 @@ func Render(text string, entities []domain.MessageEntity) string {
 
 func renderable(typ string) bool {
 	switch typ {
-	case "bold", "italic", "strike", "underline", "code", "pre", "text_url":
+	case "bold", "italic", "strike", "underline", "spoiler", "code", "pre", "text_url":
 		return true
 	}
 	return false

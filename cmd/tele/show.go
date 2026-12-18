@@ -132,16 +132,16 @@ type mediaJSON struct {
 
 // mediaKinds names each kind of media as JSON does.
 var mediaKinds = map[domain.MediaKind]string{
-	domain.MediaPhoto:     "photo",
-	domain.MediaVideo:     "video",
-	domain.MediaVideoNote: "round_video",
-	domain.MediaVoice:     "voice",
-	domain.MediaAudio:     "audio",
-	domain.MediaSticker:   "sticker",
-	domain.MediaGIF:       "gif",
-	domain.MediaFile:      "file",
-	domain.MediaLocation:  "location",
-	domain.MediaOther:     "other",
+	domain.MediaPhoto:       "photo",
+	domain.MediaVideo:       "video",
+	domain.MediaVideoNote:   "round_video",
+	domain.MediaVoice:       "voice",
+	domain.MediaAudio:       "audio",
+	domain.MediaSticker:     "sticker",
+	domain.MediaGIF:         "gif",
+	domain.MediaFile:        "file",
+	domain.MediaLocation:    "location",
+	domain.MediaUnsupported: "other",
 }
 
 // showJSON writes msgs to out as JSON Lines, an object a message. Your own

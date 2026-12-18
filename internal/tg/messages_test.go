@@ -572,10 +572,48 @@ func TestClassifyMedia_Location(t *testing.T) {
 	}
 }
 
-func TestClassifyMedia_Other(t *testing.T) {
-	m := classifyMedia(&tg.MessageMediaContact{})
-	require.NotNil(t, m)
-	assert.Equal(t, domain.MediaOther, m.Kind)
+// Content tele cannot draw is named by what it is, so a message never comes
+// out as nothing (#344).
+func TestConvertMessage_NamesTheContentItCannotDraw(t *testing.T) {
+	cases := []struct {
+		media tg.MessageMediaClass
+		noun  string
+	}{
+		{&tg.MessageMediaPoll{}, "poll"},
+		{&tg.MessageMediaContact{}, "contact"},
+		{&tg.MessageMediaDice{}, "dice"},
+		{&tg.MessageMediaGame{}, "game"},
+		{&tg.MessageMediaInvoice{}, "invoice"},
+		{&tg.MessageMediaGiveaway{}, "giveaway"},
+		{&tg.MessageMediaGiveawayResults{}, "giveaway results"},
+		{&tg.MessageMediaStory{}, "story"},
+		{&tg.MessageMediaPaidMedia{}, "paid media"},
+		{&tg.MessageMediaToDo{}, "todo list"},
+		{&tg.MessageMediaVideoStream{}, "live stream"},
+		{&tg.MessageMediaWidget{}, "widget"},
+		// What Telegram sends for content this layer does not know.
+		{&tg.MessageMediaUnsupported{}, "media"},
+	}
+	for _, tc := range cases {
+		msg, ok := convertMessage(&tg.Message{ID: 1, Media: tc.media}, 7)
+		require.True(t, ok)
+		require.NotNil(t, msg.Media, "%T", tc.media)
+		assert.Equal(t, domain.MediaUnsupported, msg.Media.Kind, "%T", tc.media)
+		assert.Equal(t, tc.noun, msg.Media.Noun, "%T", tc.media)
+	}
+}
+
+// A link preview belongs to the text it previews: it is not content of its
+// own, so the message carries no media for it (#344).
+func TestConvertMessage_ALinkPreviewIsNoMedia(t *testing.T) {
+	for _, media := range []tg.MessageMediaClass{
+		&tg.MessageMediaWebPage{Webpage: &tg.WebPageEmpty{}},
+		&tg.MessageMediaEmpty{},
+	} {
+		msg, ok := convertMessage(&tg.Message{ID: 1, Message: "https://example.com", Media: media}, 7)
+		require.True(t, ok)
+		assert.Nil(t, msg.Media, "%T", media)
+	}
 }
 
 func docMedia(attrs ...tg.DocumentAttributeClass) *tg.MessageMediaDocument {

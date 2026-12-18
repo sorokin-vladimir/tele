@@ -77,7 +77,7 @@ func TestText_NamesTheMedia(t *testing.T) {
 		{&domain.MediaRef{Kind: domain.MediaGIF}, "", "[GIF]"},
 		{&domain.MediaRef{Kind: domain.MediaFile, FileName: "report.pdf"}, "", "[file report.pdf]"},
 		{&domain.MediaRef{Kind: domain.MediaLocation}, "", "[location]"},
-		{&domain.MediaRef{Kind: domain.MediaOther}, "", "[media]"},
+		{&domain.MediaRef{Kind: domain.MediaUnsupported, Noun: "poll"}, "", "[poll (not supported)]"},
 	}
 	for _, c := range cases {
 		msgs := []domain.Message{{ID: 1, Date: at(25, 9, 0), SenderName: "Bob", Media: c.media, Text: c.text}}

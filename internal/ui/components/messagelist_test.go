@@ -1302,13 +1302,20 @@ func TestMessageList_MediaPlaceholders(t *testing.T) {
 		{domain.MediaGIF, "🎞 GIF"},
 		{domain.MediaFile, "📎 file"},
 		{domain.MediaLocation, "📍 location"},
-		{domain.MediaOther, "📦 media"},
 	}
 	for _, tc := range cases {
 		ml := components.NewMessageList(20, 80)
 		ml.SetMessages([]domain.Message{{ID: 1, Media: &domain.MediaRef{Kind: tc.kind}}})
 		assert.Contains(t, ml.View(), tc.want)
 	}
+}
+
+// A bubble with content tele cannot draw names it and says where to see it,
+// instead of a nameless box (#344).
+func TestMessageList_UnsupportedContentSaysWhatItIs(t *testing.T) {
+	ml := components.NewMessageList(20, 80)
+	ml.SetMessages([]domain.Message{{ID: 1, Media: &domain.MediaRef{Kind: domain.MediaUnsupported, Noun: "poll"}}})
+	assert.Contains(t, stripANSI(ml.View()), "📦 poll (you can open it in another client)")
 }
 
 func TestMessageList_MediaOnlyBubble_BordersAligned(t *testing.T) {

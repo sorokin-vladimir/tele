@@ -146,7 +146,7 @@ const (
 	MediaGIF
 	MediaFile
 	MediaLocation
-	MediaOther // generic fallback (contact, poll, dice, …)
+	MediaUnsupported // content tele cannot draw; Noun says what it is
 
 	// MediaKindCount is not a kind. It bounds the enum so the canvas scan can
 	// walk every one of them, which is what keeps a kind added above this line
@@ -174,6 +174,9 @@ func IsStaticSticker(m *MediaRef, d *DocumentRef) bool {
 type MediaRef struct {
 	Kind  MediaKind
 	Emoji string // sticker's alt emoji; populated now for stickers
+	// Noun names unsupported content: "poll", "game", or "media" for a kind
+	// nobody named. Empty for every other kind.
+	Noun string
 	// Audio/voice metadata.
 	Duration  int    // seconds, for video/voice/audio/note
 	Waveform  []byte // bitpacked 5-bit amplitude samples, for voice messages

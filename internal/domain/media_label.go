@@ -35,11 +35,20 @@ func (r MediaRef) Label() string {
 		return strings.TrimSpace("file " + r.FileName)
 	case MediaLocation:
 		return "location"
-	case MediaOther:
+	case MediaUnsupported:
 		fallthrough
 	default:
+		return r.What() + " (not supported)"
+	}
+}
+
+// What names unsupported content: its noun, or "media" for a row stored
+// before content was named (#344).
+func (r MediaRef) What() string {
+	if r.Noun == "" {
 		return "media"
 	}
+	return r.Noun
 }
 
 // clock is a duration in seconds as a player shows it, m:ss or h:mm:ss; empty

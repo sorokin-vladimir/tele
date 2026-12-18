@@ -20,6 +20,9 @@ func TestMediaRef_Label(t *testing.T) {
 		"audio Nina – Song 3:05": {
 			Kind: domain.MediaAudio, Duration: 185, Performer: "Nina", Title: "Song",
 		},
+		"poll (not supported)": {Kind: domain.MediaUnsupported, Noun: "poll"},
+		// A row stored before content was named carries no noun (#344).
+		"media (not supported)": {Kind: domain.MediaUnsupported},
 	}
 	for want, r := range cases {
 		assert.Equal(t, want, r.Label())

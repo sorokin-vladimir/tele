@@ -16,6 +16,11 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 - A chat whose last message is a call, a pin or another service message keeps
   its place in the chat list by that message's date, and the chats after it in
   the list are loaded too (#426).
+- A message tele cannot draw, such as a poll, a game or a story, names what
+  it is and says to open it in another client, instead of a nameless
+  "📦 media" (#344).
+- A message with a link preview no longer shows a "📦 media" line above its
+  text (#344).
 
 ## [2.1.9] - 2026-12-18
 

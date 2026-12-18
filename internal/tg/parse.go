@@ -193,11 +193,41 @@ func classifyMedia(media tg.MessageMediaClass) *domain.MediaRef {
 		return classifyDocument(m)
 	case *tg.MessageMediaGeo, *tg.MessageMediaGeoLive, *tg.MessageMediaVenue:
 		return &domain.MediaRef{Kind: domain.MediaLocation}
-	case nil:
+	case nil, *tg.MessageMediaEmpty:
+		return nil
+	case *tg.MessageMediaWebPage:
+		// A link preview belongs to the text it previews: the link is there to
+		// read, and the preview is not content of its own (#344).
 		return nil
 	default:
-		return &domain.MediaRef{Kind: domain.MediaOther}
+		return unsupportedMedia(unsupportedNouns[media.TypeID()])
 	}
+}
+
+// unsupportedNouns names the content tele cannot draw, by constructor. A
+// constructor missing here is still named, as "media" (#344).
+var unsupportedNouns = map[uint32]string{
+	tg.MessageMediaPollTypeID:            "poll",
+	tg.MessageMediaContactTypeID:         "contact",
+	tg.MessageMediaDiceTypeID:            "dice",
+	tg.MessageMediaGameTypeID:            "game",
+	tg.MessageMediaInvoiceTypeID:         "invoice",
+	tg.MessageMediaGiveawayTypeID:        "giveaway",
+	tg.MessageMediaGiveawayResultsTypeID: "giveaway results",
+	tg.MessageMediaStoryTypeID:           "story",
+	tg.MessageMediaPaidMediaTypeID:       "paid media",
+	tg.MessageMediaToDoTypeID:            "todo list",
+	tg.MessageMediaVideoStreamTypeID:     "live stream",
+	tg.MessageMediaWidgetTypeID:          "widget",
+}
+
+// unsupportedMedia is content tele cannot draw, named by noun, or as "media"
+// when nobody named it.
+func unsupportedMedia(noun string) *domain.MediaRef {
+	if noun == "" {
+		noun = "media"
+	}
+	return &domain.MediaRef{Kind: domain.MediaUnsupported, Noun: noun}
 }
 
 // classifyDocument inspects document attributes by strict priority to decide
@@ -205,7 +235,7 @@ func classifyMedia(media tg.MessageMediaClass) *domain.MediaRef {
 func classifyDocument(m *tg.MessageMediaDocument) *domain.MediaRef {
 	doc, ok := m.Document.(*tg.Document)
 	if !ok {
-		return &domain.MediaRef{Kind: domain.MediaOther}
+		return unsupportedMedia("")
 	}
 	var (
 		sticker  *tg.DocumentAttributeSticker

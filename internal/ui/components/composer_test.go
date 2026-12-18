@@ -94,6 +94,20 @@ func TestComposerAttachmentChip_TruncatesToWidth(t *testing.T) {
 	}
 }
 
+func TestComposerAttachmentChip_AKeycapNameStaysInTheBox(t *testing.T) {
+	name := strings.Repeat("2\U0000FE0F\U000020E3", 40) + ".png"
+	// At 40 only the name is cut, at 12 the whole line is.
+	for _, width := range []int{12, 40} {
+		c := components.NewComposer(width)
+		c.SetAttachment(name, 2_100_000, domain.MediaPhoto, domain.MediaPhoto, width == 40)
+		v := c.View()
+		assert.Contains(t, v, "…", "width %d", width)
+		for _, ln := range strings.Split(v, "\n") {
+			assert.LessOrEqual(t, lipgloss.Width(ln), width, "width %d: %q", width, ln)
+		}
+	}
+}
+
 func TestComposerAttachmentChip_FitsWideNoTruncate(t *testing.T) {
 	const width = 80
 	c := components.NewComposer(width)

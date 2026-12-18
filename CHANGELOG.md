@@ -13,14 +13,22 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ### Fixed
 
-- Titles and snippets with VS16 emoji, such as `⚙️`, are cut and padded by
-  the same width rule, so their right borders stay aligned (#374).
 - Notifications respect the account's default notification settings. A chat
   muted through the account's defaults for its kind — all groups, all
   channels, or all private chats — stayed loud unless its own notify settings
   carried a mute of their own, because only per-chat settings were tracked.
   A chat without settings of its own now follows the defaults, like the
   official clients resolve them; a chat with its own keeps them.
+
+## [2.1.9] - 2026-12-18
+
+### Fixed
+
+- Titles and snippets with VS16 emoji, such as `⚙️`, are cut and padded by
+  the same width rule, so their right borders stay aligned (#374).
+- Long quotes, forward names and file names with keycap emoji, such as `2️⃣`,
+  no longer push the right border out (#374).
+- A message search match on part of an emoji highlights the whole emoji (#374).
 
 ## [2.1.8] - 2026-12-13
 

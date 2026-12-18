@@ -427,6 +427,19 @@ func TestForwardPicker_CommentBackspaceAndEscBack(t *testing.T) {
 	assert.Equal(t, "", req.Comment)
 }
 
+func TestForwardPicker_AKeycapTitleStaysInTheCommentBox(t *testing.T) {
+	chats := []project.ChatRow{{ID: 1, Title: strings.Repeat("2\U0000FE0F\U000020E3", 60)}}
+	m := screens.NewForwardPicker(chats, 55, 80, 24, nil)
+	m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+
+	lines := strings.Split(m.View(), "\n")
+	require.Contains(t, lines[1], "Comment to")
+	assert.Contains(t, lines[1], "…")
+	for i, l := range lines {
+		assert.Equal(t, lipgloss.Width(lines[0]), lipgloss.Width(l), "row %d", i)
+	}
+}
+
 func TestSearch_Tab_IgnoredInSearchMode(t *testing.T) {
 	m := screens.NewSearchModel(makeForwardChats(), 80, 24, nil)
 	// Tab in plain search mode must not switch phases; Enter still opens a chat.

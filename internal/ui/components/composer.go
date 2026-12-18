@@ -465,9 +465,9 @@ func (c *Composer) chipLine(name, sizePart, suffix string) string {
 		if nameBudget < 1 {
 			// Even an empty filename overflows (extremely narrow pane or a very
 			// long toggle): truncate the assembled line as a whole.
-			return theme.S().Body.Render(xansi.Truncate(prefix+name+sizePart+suffix, max(inner, 0), "…"))
+			return theme.S().Body.Render(TruncateText(prefix+name+sizePart+suffix, max(inner, 0)))
 		}
-		name = xansi.Truncate(name, nameBudget, "…")
+		name = TruncateText(name, nameBudget)
 	}
 	return theme.S().Body.Render(prefix + name + sizePart + suffix)
 }

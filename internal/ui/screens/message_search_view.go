@@ -37,9 +37,15 @@ func (m *MessageSearchModel) renderResult(f project.FoundMessage, inner int, sel
 	}
 	gap := width - lipgloss.Width(who) - lipgloss.Width(date)
 
-	mark := theme.NewStyle().Foreground(theme.T().Accent).Bold(true)
+	mark := func(s string) string {
+		return theme.NewStyle().Foreground(theme.T().Accent).Bold(true).Render(s)
+	}
 	if selected {
-		mark = theme.S().SearchActiveRow.Bold(true).Underline(true)
+		// A lipgloss underline renders rune by rune, which breaks an emoji of
+		// several runes, so the underline goes around the rendered run.
+		mark = func(s string) string {
+			return ansi.SGR(ansi.AttrUnderline) + theme.S().SearchActiveRow.Bold(true).Render(s)
+		}
 	}
 	var said string
 	if text := strings.Join(strings.Fields(f.Message.Text), " "); text != "" || f.Message.Media == nil {
@@ -57,7 +63,7 @@ func (m *MessageSearchModel) renderResult(f project.FoundMessage, inner int, sel
 // snippet is text in width columns with every occurrence of query marked, case
 // ignored. A text too long for the line is moved so its first match shows,
 // with a third of the line kept before it, and cut with … wherever it goes on.
-func snippet(text, query string, width int, plain, mark lipgloss.Style) string {
+func snippet(text, query string, width int, plain lipgloss.Style, mark func(string) string) string {
 	runes := []rune(text)
 	marked := matches(runes, []rune(query))
 	cells := make([]int, len(runes))
@@ -80,6 +86,13 @@ func snippet(text, query string, width int, plain, mark lipgloss.Style) string {
 		}
 		ri = next
 		rem = rem[len(cluster):]
+	}
+	// A match on part of a cluster marks all of it: a style changing inside
+	// one would break it into separate characters.
+	for i, on := range marked {
+		for k := cStart[i]; on && k < cEnd[i]; k++ {
+			marked[k] = true
+		}
 	}
 	span := func(from, to int) int {
 		n := 0
@@ -130,11 +143,11 @@ func snippet(text, query string, width int, plain, mark lipgloss.Style) string {
 		for j < end && marked[j] == marked[i] {
 			j++
 		}
-		style := plain
-		if marked[i] {
-			style = mark
+		if run := string(runes[i:j]); marked[i] {
+			b.WriteString(mark(run))
+		} else {
+			b.WriteString(plain.Render(run))
 		}
-		b.WriteString(style.Render(string(runes[i:j])))
 		i = j
 	}
 	if end < len(runes) {

@@ -66,12 +66,6 @@ func TestConvertMessage_Regular(t *testing.T) {
 	assert.True(t, msg.IsOut)
 }
 
-func TestConvertMessage_Service(t *testing.T) {
-	raw := &tg.MessageService{ID: 1}
-	_, ok := convertMessage(raw, 10)
-	assert.False(t, ok)
-}
-
 func TestParseHistory_ChronologicalOrder(t *testing.T) {
 	// Telegram API returns newest-first; parseHistory must reverse to oldest-first.
 	now := time.Now()

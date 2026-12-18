@@ -357,7 +357,10 @@ type Message struct {
 	// list renders Rich in place of Text, falling back to Text (Telegram sends a
 	// plain-text rendering too) wherever a snippet is shown — the chat list, a
 	// reply preview. The store persists Rich with the rest of the message.
-	Rich     *RichMessage
+	Rich *RichMessage
+	// Service says what happened, for a service message: a call, a pin,
+	// someone joining. Nil for a message a person wrote (#344).
+	Service  *ServiceAction
 	Media    *MediaRef    // nil if message has no media
 	Photo    *PhotoRef    // nil if message has no photo
 	Document *DocumentRef // nil if message has no document-backed media

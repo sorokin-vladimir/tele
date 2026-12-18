@@ -95,6 +95,16 @@ func TestDecideNotification(t *testing.T) {
 			focused: focusOn(), preview: true,
 		},
 		{
+			// A call, a pin or someone joining is recorded, not written to
+			// anyone, and raises no notification (#344).
+			name:  "service messages never notify",
+			chats: []domain.Chat{{ID: 2, Title: "Bob"}},
+			evt: store.Event{Kind: store.EventNewMessage,
+				Message: domain.Message{ChatID: 2, Date: fresh,
+					Service: &domain.ServiceAction{Kind: domain.ServiceCall, CallEnd: domain.CallMissed}}},
+			focused: focusOn(), preview: true,
+		},
+		{
 			name:  "muted chats stay silent",
 			chats: []domain.Chat{{ID: 2, Title: "Bob", IsMuted: true}},
 			evt: store.Event{Kind: store.EventNewMessage,

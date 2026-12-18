@@ -135,6 +135,7 @@ func convertMessages(rawMsgs []tg.MessageClass, rawUsers []tg.UserClass, rawChat
 					msg.SenderName = chatNameMap[chatID]
 				}
 			}
+			nameServiceUsers(&msg, func(id int64) string { return nameMap[id] })
 			if m, ok := raw.(*tg.Message); ok {
 				if fwd, ok := m.GetFwdFrom(); ok {
 					msg.Forward = forwardInfo(fwd, func(id int64) string {
@@ -304,10 +305,37 @@ func buildDocumentRef(doc *tg.Document) *domain.DocumentRef {
 }
 
 func convertMessage(raw tg.MessageClass, chatID int64) (domain.Message, bool) {
-	msg, ok := raw.(*tg.Message)
-	if !ok {
-		return domain.Message{}, false
+	switch msg := raw.(type) {
+	case *tg.Message:
+		return convertWrittenMessage(msg, chatID), true
+	case *tg.MessageService:
+		return convertServiceMessage(msg, chatID), true
 	}
+	return domain.Message{}, false
+}
+
+// replyPlace reads a reply header: the message replied to, and the topic the
+// message is in.
+func replyPlace(replyTo tg.MessageReplyHeaderClass) (replyToMsgID, topicID int) {
+	hdr, ok := replyTo.(*tg.MessageReplyHeader)
+	if !ok {
+		return 0, 0
+	}
+	replyToMsgID = hdr.ReplyToMsgID
+	// In a topic reply_to_msg_id names the topic itself unless top_id is
+	// there to take that role, so a plain message in a topic is no reply.
+	if hdr.ForumTopic {
+		if hdr.ReplyToTopID != 0 {
+			topicID = hdr.ReplyToTopID
+		} else {
+			topicID = hdr.ReplyToMsgID
+			replyToMsgID = 0
+		}
+	}
+	return replyToMsgID, topicID
+}
+
+func convertWrittenMessage(msg *tg.Message, chatID int64) domain.Message {
 	senderID := int64(0)
 	if from, ok := msg.FromID.(*tg.PeerUser); ok {
 		senderID = from.UserID
@@ -324,19 +352,7 @@ func convertMessage(raw tg.MessageClass, chatID int64) (domain.Message, bool) {
 	out.Mentioned = msg.Mentioned
 	out.GroupedID = msg.GroupedID
 	out.Media = classifyMedia(msg.Media)
-	if hdr, ok := msg.ReplyTo.(*tg.MessageReplyHeader); ok {
-		out.ReplyToMsgID = hdr.ReplyToMsgID
-		// In a topic reply_to_msg_id names the topic itself unless top_id is
-		// there to take that role, so a plain message in a topic is no reply.
-		if hdr.ForumTopic {
-			if hdr.ReplyToTopID != 0 {
-				out.TopicID = hdr.ReplyToTopID
-			} else {
-				out.TopicID = hdr.ReplyToMsgID
-				out.ReplyToMsgID = 0
-			}
-		}
-	}
+	out.ReplyToMsgID, out.TopicID = replyPlace(msg.ReplyTo)
 	// The two travel together and mean different things. edit_date is when the
 	// message was last edited; edit_hide is Telegram asking that it be shown as
 	// unmodified anyway, which it does for a reaction bump (#118) and for a bot
@@ -385,7 +401,7 @@ func convertMessage(raw tg.MessageClass, chatID int64) (domain.Message, bool) {
 		// structure for the bubble to draw.
 		out.Rich = convertRichMessage(&rich)
 	}
-	return out, true
+	return out
 }
 
 // reactionsUnread reports whether any recent reaction on the message is flagged

@@ -116,7 +116,9 @@ func historyOfEvent(st store.Store, chat domain.Chat, evt store.Event) domain.Hi
 func trigger(evt store.Event, preview bool) (chatID int64, at time.Time, body string, ok bool) {
 	switch evt.Kind {
 	case store.EventNewMessage:
-		if evt.Message.IsOut {
+		// A service message records what happened rather than speaking to
+		// anyone, so it raises no notification (#344).
+		if evt.Message.IsOut || evt.Message.Service != nil {
 			return 0, time.Time{}, "", false
 		}
 		body := truncate(evt.Message.Text, 100)

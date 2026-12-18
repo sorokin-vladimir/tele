@@ -54,23 +54,35 @@ func TestSetupDispatcher_NewMessage(t *testing.T) {
 	}
 }
 
-func TestSetupDispatcher_ServiceMessageIgnored(t *testing.T) {
+// A service message arriving live lands in its chat like any other message,
+// with the people it names named from the update (#344).
+func TestSetupDispatcher_DeliversAServiceMessage(t *testing.T) {
 	dispatcher, mustDeliver, _ := newTestDispatcher(t, noSuppress)
 
-	ctx := context.Background()
-	svcMsg := &tg.MessageService{ID: 1}
-	update := &tg.UpdateNewMessage{Message: svcMsg, Pts: 1, PtsCount: 1}
-
-	err := dispatcher.Handle(ctx, &tg.Updates{
-		Updates: []tg.UpdateClass{update},
+	svcMsg := &tg.MessageService{
+		ID: 1, PeerID: &tg.PeerChat{ChatID: 600}, FromID: &tg.PeerUser{UserID: 9},
+		Action: &tg.MessageActionChatAddUser{Users: []int64{4, 5}},
+	}
+	err := dispatcher.Handle(context.Background(), &tg.Updates{
+		Updates: []tg.UpdateClass{&tg.UpdateNewMessage{Message: svcMsg, Pts: 1, PtsCount: 1}},
+		Users: []tg.UserClass{
+			&tg.User{ID: 9, FirstName: "Alice"},
+			&tg.User{ID: 4, FirstName: "Bob"},
+			&tg.User{ID: 5, FirstName: "Carol", LastName: "Diaz"},
+		},
+		Chats: []tg.ChatClass{&tg.Chat{ID: 600, Title: "Hikers"}},
 	})
 	require.NoError(t, err)
 
 	select {
-	case <-mustDeliver:
-		t.Fatal("unexpected event for service message")
-	case <-time.After(100 * time.Millisecond):
-		// expected: no event
+	case evt := <-mustDeliver:
+		assert.Equal(t, store.EventNewMessage, evt.Kind)
+		assert.Equal(t, int64(600), evt.Message.ChatID)
+		assert.Equal(t, "Alice", evt.Message.SenderName)
+		require.NotNil(t, evt.Message.Service)
+		assert.Equal(t, []string{"Bob", "Carol Diaz"}, evt.Message.Service.UserNames)
+	case <-time.After(time.Second):
+		t.Fatal("no event received for a service message")
 	}
 }
 
@@ -530,21 +542,6 @@ func TestSetupDispatcher_EditChannelMessage_EmitsEditEvent(t *testing.T) {
 		assert.Equal(t, "edited channel post", evt.Message.Text)
 	case <-time.After(time.Second):
 		t.Fatal("no edit event received for channel message")
-	}
-}
-
-func TestSetupDispatcher_EditServiceMessageIgnored(t *testing.T) {
-	dispatcher, mustDeliver, _ := newTestDispatcher(t, noSuppress)
-
-	update := &tg.UpdateEditMessage{Message: &tg.MessageService{ID: 1}, Pts: 1, PtsCount: 1}
-	err := dispatcher.Handle(context.Background(), &tg.Updates{Updates: []tg.UpdateClass{update}})
-	require.NoError(t, err)
-
-	select {
-	case <-mustDeliver:
-		t.Fatal("unexpected event for edited service message")
-	case <-time.After(100 * time.Millisecond):
-		// expected: no event
 	}
 }
 

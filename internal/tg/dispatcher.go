@@ -86,6 +86,12 @@ func setupDispatcher(
 				msg.SenderName = groupTitle(chat)
 			}
 		}
+		nameServiceUsers(&msg, func(id int64) string {
+			if user, ok := e.Users[id]; ok {
+				return userDisplayName(user)
+			}
+			return names.get(id)
+		})
 		if m, ok := raw.(*tg.Message); ok {
 			if fwd, ok := m.GetFwdFrom(); ok {
 				msg.Forward = forwardInfo(fwd, func(id int64) string {
@@ -405,11 +411,7 @@ func convertTypingAction(a tg.SendMessageActionClass) domain.TypingAction {
 }
 
 func extractPeerID(raw tg.MessageClass) int64 {
-	msg, ok := raw.(*tg.Message)
-	if !ok {
-		return 0
-	}
-	switch p := msg.PeerID.(type) {
+	switch p := messagePeer(raw).(type) {
 	case *tg.PeerUser:
 		return p.UserID
 	case *tg.PeerChat:
@@ -421,10 +423,6 @@ func extractPeerID(raw tg.MessageClass) int64 {
 }
 
 func isPeerUser(raw tg.MessageClass) bool {
-	msg, ok := raw.(*tg.Message)
-	if !ok {
-		return false
-	}
-	_, ok = msg.PeerID.(*tg.PeerUser)
+	_, ok := messagePeer(raw).(*tg.PeerUser)
 	return ok
 }

@@ -116,6 +116,9 @@ type ContextMenu struct {
 	// leaves it empty; an entry has no ID to be addressed by (#193).
 	outboxRef string
 	selection bool
+	// service marks a service message's menu, which offers only what a
+	// service message allows (#344).
+	service bool
 }
 
 // NewContextMenu builds the chat message context menu. mediaKind is the kind of
@@ -138,8 +141,38 @@ func NewContextMenu(msgID int, isOut bool, senderID int64, replyToMsgID int, med
 		keyMap:       km,
 		list:         NewListView(true),
 	}
-	cm.setItems(mainItems(isOut, senderID != 0, replyToMsgID != 0, mediaKind, hasMedia, hasText, openTargets))
+	cm.setItems(cm.mainMenu())
 	return cm
+}
+
+// NewServiceContextMenu builds the menu of a service message: a call, a pin,
+// someone joining. It is recorded rather than written, so it can be copied and
+// deleted but never replied to, reacted to, forwarded or edited; senderID
+// drives the Profile entry as in the message menu (#344).
+func NewServiceContextMenu(msgID int, senderID int64, km keys.KeyMap) *ContextMenu {
+	cm := &ContextMenu{
+		msgID:    msgID,
+		senderID: senderID,
+		hasText:  true,
+		service:  true,
+		keyMap:   km,
+		list:     NewListView(true),
+	}
+	cm.setItems(cm.mainMenu())
+	return cm
+}
+
+// mainMenu is the menu's first level, the one Esc returns to from the delete
+// choice.
+func (cm *ContextMenu) mainMenu() []menuItem {
+	if cm.service {
+		items := []menuItem{{label: "Copy text", action: keys.ActionCopyMessage}}
+		if cm.senderID != 0 {
+			items = append(items, menuItem{label: "Profile", action: keys.ActionShowProfile})
+		}
+		return append(items, menuItem{label: "Delete", action: keys.ActionDelete})
+	}
+	return mainItems(cm.isOut, cm.senderID != 0, cm.replyToMsgID != 0, cm.mediaKind, cm.hasMedia, cm.hasText, cm.openTargets)
 }
 
 // NewOutboxContextMenu builds the menu for a queued send. Two items, because an
@@ -310,7 +343,7 @@ func (cm *ContextMenu) Update(msg tea.Msg) (*ContextMenu, tea.Cmd) {
 	case keys.ActionCancel:
 		if cm.state == stateDeleteSub {
 			cm.state = stateMain
-			cm.setItems(mainItems(cm.isOut, cm.senderID != 0, cm.replyToMsgID != 0, cm.mediaKind, cm.hasMedia, cm.hasText, cm.openTargets))
+			cm.setItems(cm.mainMenu())
 			return cm, nil
 		}
 		return nil, func() tea.Msg { return CloseContextMenuMsg{} }

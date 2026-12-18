@@ -360,6 +360,7 @@ func (m *ChatModel) SelectedGroupMedia() []components.GroupMediaRef {
 	return m.msgList.SelectedGroupMedia()
 }
 func (m *ChatModel) SelectedMessageIsOut() bool     { return m.msgList.SelectedMessageIsOut() }
+func (m *ChatModel) SelectedMessageIsService() bool { return m.msgList.SelectedMessageIsService() }
 func (m *ChatModel) SelectedMessageSenderID() int64 { return m.msgList.SelectedMessageSenderID() }
 
 // PeerUserID is the person on the other side of an open private chat, 0 for a

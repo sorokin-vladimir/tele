@@ -423,6 +423,10 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 			msgID := m.chat.SelectedMessageID()
 			isOut := m.chat.SelectedMessageIsOut()
+			if msgID != 0 && m.chat.SelectedMessageIsService() {
+				m.contextMenu = components.NewServiceContextMenu(msgID, m.chat.SelectedMessageSenderID(), m.keyMap)
+				return m, nil
+			}
 			if msgID != 0 {
 				replyToMsgID := m.chat.SelectedMessageReplyToMsgID()
 				mediaKind, hasMedia := m.chat.SelectedMessageMediaKind()
@@ -447,6 +451,15 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	if action == keys.ActionCancelUpload && m.focus == FocusChat {
 		return m.handleCancelUpload()
+	}
+
+	// A service message is recorded, not written: nothing replies to it,
+	// edits, reacts to or forwards it (#344).
+	if m.focus == FocusChat && m.chat != nil && m.chat.SelectedMessageIsService() {
+		switch action {
+		case keys.ActionReply, keys.ActionEdit, keys.ActionReact, keys.ActionForward:
+			return m, nil
+		}
 	}
 
 	if action == keys.ActionReply && m.focus == FocusChat {

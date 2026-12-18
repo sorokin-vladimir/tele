@@ -91,6 +91,15 @@ func TestText_NamesTheMedia(t *testing.T) {
 	}
 }
 
+// A service message says what happened, in the same words the chat shows
+// (#344).
+func TestBody_OfAServiceMessage(t *testing.T) {
+	msg := domain.Message{SenderName: "Bob", Service: &domain.ServiceAction{Kind: domain.ServicePin}}
+	if got := transcript.Body(msg); got != "Bob pinned a message" {
+		t.Errorf("body %q, want %q", got, "Bob pinned a message")
+	}
+}
+
 func TestText_NamesYourOwnMessagesAsSelf(t *testing.T) {
 	msgs := []domain.Message{
 		{ID: 1, Date: at(25, 9, 0), SenderName: "Bob", Text: "hi"},

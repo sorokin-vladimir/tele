@@ -97,6 +97,9 @@ func (f Format) quote(id int, byID map[int]domain.Message) string {
 
 // Body is what a message says: its media named, then its text.
 func Body(m domain.Message) string {
+	if m.Service != nil {
+		return m.ServiceText()
+	}
 	if m.Media == nil {
 		return m.Text
 	}

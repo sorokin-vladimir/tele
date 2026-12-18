@@ -659,7 +659,10 @@ func (ml *MessageList) renderItem(i int, selected bool) []string {
 	if len(item.parts) > 1 {
 		return ml.renderGroupBubble(item.parts, selected)
 	}
-	return ml.renderMessage(item.msg, selected)
+	if isServiceLine(item.msg) {
+		return ml.renderServiceLine(item.msg, selected)
+	}
+	return ml.renderMessage(asCallBubble(item.msg), selected)
 }
 
 // renderGroupBubble draws a collapsed album: a mosaic grid when the album grids,

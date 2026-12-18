@@ -1,6 +1,7 @@
 package components_test
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -636,4 +637,33 @@ func TestContextMenu_Download_EmitsDownloadFileRequest(t *testing.T) {
 	require.NotNil(t, cmd)
 	_, ok := cmd().(components.DownloadFileRequest)
 	assert.True(t, ok, "selecting Download must emit DownloadFileRequest")
+}
+
+// A service message is recorded, not written: it can be copied and deleted,
+// and its author's profile opened, but never replied to, reacted to,
+// forwarded or edited (#344).
+func TestNewServiceContextMenu_OnlyWhatAServiceMessageAllows(t *testing.T) {
+	cm := components.NewServiceContextMenu(7, 9, defaultKM())
+	view := strings.ToLower(strip(cm.View()))
+	for _, want := range []string{"copy", "profile", "delete"} {
+		assert.Contains(t, view, want)
+	}
+	for _, never := range []string{"reply", "react", "forward", "edit"} {
+		assert.NotContains(t, view, never)
+	}
+
+	_, cmd := cm.Update(keyMsg('r'))
+	assert.Nil(t, cmd, "the reply key does nothing")
+
+	// Back from the delete choice, the menu is still the service one.
+	cm, _ = cm.Update(pressD())
+	cm, _ = cm.Update(pressEsc())
+	require.NotNil(t, cm)
+	assert.NotContains(t, strings.ToLower(strip(cm.View())), "reply")
+}
+
+// With no author to name, there is no profile to open.
+func TestNewServiceContextMenu_NoProfileWithoutASender(t *testing.T) {
+	cm := components.NewServiceContextMenu(7, 0, defaultKM())
+	assert.NotContains(t, strings.ToLower(strip(cm.View())), "profile")
 }

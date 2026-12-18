@@ -71,10 +71,22 @@ func (ml *MessageList) SelectedMessageSenderID() int64 {
 	return 0
 }
 
+// SelectedMessageIsService reports a service message under the cursor: a
+// call, a pin, someone joining (#344).
+func (ml *MessageList) SelectedMessageIsService() bool {
+	msg := ml.computeSelectedMsg()
+	return msg != nil && msg.Service != nil
+}
+
 // SelectedMessageText returns the plain text of the selected message and whether
 // it carries any non-empty text. Media-only messages (no caption) report false.
 func (ml *MessageList) SelectedMessageText() (string, bool) {
-	if msg := ml.computeSelectedMsg(); msg != nil && msg.Text != "" {
+	msg := ml.computeSelectedMsg()
+	if msg != nil && msg.Service != nil {
+		// A service message's text is what it says happened (#344).
+		return msg.ServiceText(), true
+	}
+	if msg != nil && msg.Text != "" {
 		return msg.Text, true
 	}
 	return "", false

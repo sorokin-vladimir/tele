@@ -190,7 +190,10 @@ func (ml *MessageList) computeItemHeight(i int) int {
 	if len(ml.items[i].parts) > 1 {
 		return ml.groupHeight(ml.items[i].parts)
 	}
-	return ml.msgHeight(ml.items[i].msg)
+	if isServiceLine(ml.items[i].msg) {
+		return 1
+	}
+	return ml.msgHeight(asCallBubble(ml.items[i].msg))
 }
 
 // groupHeight estimates the rendered line count for a collapsed album bubble:

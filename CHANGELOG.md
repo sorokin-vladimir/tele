@@ -11,6 +11,14 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Added
+
+- Calls show in the chat as a bubble on the caller's side, such as
+  `📞 Missed call` or `📹 Outgoing video call, 0:42`. Pins, people joining,
+  leaving, added or removed, a new group name or photo, and other service
+  messages show as a line in the middle of the chat. They can be copied and
+  deleted, but not replied to, reacted to, forwarded or edited (#344, #427).
+
 ### Fixed
 
 - A chat whose last message is a call, a pin or another service message keeps

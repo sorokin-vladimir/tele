@@ -25,6 +25,22 @@ func TestApplyIncomingMessage_AppendsAndCounts(t *testing.T) {
 	assert.Equal(t, 1, c.UnreadCount)
 }
 
+// A service message counts as unread the way Telegram counts it: a missed
+// call is news like any message. One of our own is not (#344, #427).
+func TestApplyIncomingMessage_CountsAServiceMessage(t *testing.T) {
+	s := store.NewMemory()
+	s.SetChat(domain.Chat{ID: 1})
+	call := &domain.ServiceAction{Kind: domain.ServiceCall, CallEnd: domain.CallMissed}
+
+	_, counted := store.ApplyIncomingMessage(s, domain.Message{ID: 5, ChatID: 1, Service: call})
+	assert.True(t, counted)
+	_, counted = store.ApplyIncomingMessage(s, domain.Message{ID: 6, ChatID: 1, IsOut: true, Service: call})
+	assert.False(t, counted)
+
+	c, _ := s.GetChat(1)
+	assert.Equal(t, 1, c.UnreadCount)
+}
+
 func TestApplyIncomingMessage_OutgoingAppendsWithoutCounting(t *testing.T) {
 	s := store.NewMemory()
 	s.SetChat(domain.Chat{ID: 1})

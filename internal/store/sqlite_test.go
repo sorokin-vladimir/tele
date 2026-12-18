@@ -440,10 +440,11 @@ func TestSQLite_MigratesMissingChatColumns(t *testing.T) {
 	assert.Empty(t, c.Username)
 }
 
-// A database written before forums were told apart holds every chat's
-// messages with no topic. They must read back as that chat's one history,
-// exactly as they did before (#275).
-func TestSQLite_LegacyMessagesReadAsTheChatsHistory(t *testing.T) {
+// A database written before forums were told apart has no topic column. It
+// opens, its messages go with every history stored before service messages
+// were kept (#344), and what is stored after is read back as the chat's
+// history (#275).
+func TestSQLite_ALegacyDatabaseOpensAndKeepsWhatIsStoredAfter(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "tele.db")
 
@@ -466,10 +467,17 @@ func TestSQLite_LegacyMessagesReadAsTheChatsHistory(t *testing.T) {
 	s.SetChat(domain.Chat{ID: 7, Title: "Legacy", Peer: domain.Peer{ID: 7, Type: domain.PeerSuperGroup}})
 	h := domain.HistoryKey{ChatID: 7}
 	s.LoadMessages(h)
+	assert.Empty(t, s.Messages(h))
+
+	s.SetMessages(7, []domain.Message{{ID: 3, ChatID: 7, Text: "new", Date: time.Unix(300, 0)}})
+	require.NoError(t, s.Close())
+	s, err = store.NewSQLite(path, zap.NewNop())
+	require.NoError(t, err)
+	s.LoadMessages(h)
 	got := s.Messages(h)
-	require.Len(t, got, 2)
-	assert.Equal(t, "old", got[0].Text)
-	assert.Equal(t, 2, s.TailMessageID(7))
+	require.Len(t, got, 1)
+	assert.Equal(t, "new", got[0].Text)
+	assert.Equal(t, 3, s.TailMessageID(7))
 }
 
 // A chat's username outlives a restart: a command names a chat by it before

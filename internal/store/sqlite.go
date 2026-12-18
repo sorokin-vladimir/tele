@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -256,6 +257,10 @@ func NewSQLite(path string, log *zap.Logger) (*SQLiteStore, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := dropHistoriesWithoutServiceMessages(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	s := &SQLiteStore{
 		chats:              make(map[int64]domain.Chat),
 		messages:           make(map[domain.HistoryKey][]domain.Message),
@@ -374,6 +379,40 @@ func ensureMessageHistory(db *sql.DB) error {
 	}
 	_, err = db.Exec(`CREATE INDEX IF NOT EXISTS idx_messages_history ON messages(chat_id, topic_id, date)`)
 	return err
+}
+
+// serviceMessagesVersion is the database version from which stored histories
+// hold service messages.
+const serviceMessagesVersion = 1
+
+// dropHistoriesWithoutServiceMessages drops, once, every history stored by a
+// build that dropped service messages: their runs claim to be whole while
+// missing every call and pin in them, and nothing would ever fetch those
+// again. Each history is fetched afresh when its chat is opened; the chats
+// themselves stay (#344).
+func dropHistoriesWithoutServiceMessages(db *sql.DB) error {
+	var version int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+		return err
+	}
+	if version >= serviceMessagesVersion {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, q := range []string{
+		`DELETE FROM messages`,
+		`DELETE FROM runs`,
+		fmt.Sprintf(`PRAGMA user_version = %d`, serviceMessagesVersion),
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // tableColumns returns the names of a table's columns.

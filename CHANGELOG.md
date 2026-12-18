@@ -19,6 +19,12 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
   messages show as a line in the middle of the chat. They can be copied and
   deleted, but not replied to, reacted to, forwarded or edited (#344, #427).
 
+### Changed
+
+- The first time each chat is opened after this update, its history is
+  fetched from Telegram again, so the calls, pins and other service messages
+  already in it show up. The chat list and read state are kept (#344).
+
 ### Fixed
 
 - A chat whose last message is a call, a pin or another service message keeps

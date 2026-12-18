@@ -186,14 +186,18 @@ func TestConvertEntities_ExtendedTypes(t *testing.T) {
 	assert.Equal(t, domain.MessageEntity{Type: "bot_command", Offset: 40, Length: 5}, got[10])
 }
 
-func TestConvertEntities_SkipsUnknownTypes(t *testing.T) {
+func TestConvertEntities_MapsSpoilerAndSkipsUnknown(t *testing.T) {
 	entities := []tg.MessageEntityClass{
 		&tg.MessageEntityBold{Offset: 0, Length: 3},
-		&tg.MessageEntitySpoiler{Offset: 4, Length: 10}, // out of scope, must be skipped
+		&tg.MessageEntitySpoiler{Offset: 4, Length: 10},
+		&tg.MessageEntityBlockquote{Offset: 14, Length: 5}, // send-side producer doesn't emit blockquote; skipped
 	}
 	got := convertEntities(entities)
-	require.Len(t, got, 1)
+	require.Len(t, got, 2)
 	assert.Equal(t, "bold", got[0].Type)
+	assert.Equal(t, "spoiler", got[1].Type)
+	assert.Equal(t, 4, got[1].Offset)
+	assert.Equal(t, 10, got[1].Length)
 }
 
 func TestConvertEntities_Nil(t *testing.T) {

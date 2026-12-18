@@ -373,6 +373,8 @@ func convertToTGEntities(es []domain.MessageEntity) []tg.MessageEntityClass {
 			out = append(out, &tg.MessageEntityPre{Offset: e.Offset, Length: e.Length, Language: e.Language})
 		case "text_url":
 			out = append(out, &tg.MessageEntityTextURL{Offset: e.Offset, Length: e.Length, URL: e.URL})
+		case "spoiler":
+			out = append(out, &tg.MessageEntitySpoiler{Offset: e.Offset, Length: e.Length})
 		case "mention_name":
 			out = append(out, &tg.InputMessageEntityMentionName{
 				Offset: e.Offset,

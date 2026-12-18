@@ -147,8 +147,8 @@ func (c *GotdClient) getDialogs(ctx context.Context, folderID int) ([]domain.Cha
 		// Find the top_message date for this dialog
 		msgDateIndex := make(map[int]int, len(msgs))
 		for _, raw := range msgs {
-			if m, ok := raw.(*tg.Message); ok {
-				msgDateIndex[m.ID] = m.Date
+			if date, ok := messageDate(raw); ok {
+				msgDateIndex[raw.GetID()] = date
 			}
 		}
 		nextDate := msgDateIndex[lastDlg.TopMessage]
@@ -178,6 +178,19 @@ func (c *GotdClient) getDialogs(ctx context.Context, folderID int) ([]domain.Cha
 	chats := c.parseDialogs(synthetic)
 	c.log.Debug("GetDialogs done", zap.Int("count", len(chats)))
 	return chats, nil
+}
+
+// messageDate is when a message was sent, for an ordinary message and a
+// service one alike: a dialog can end with either (#426). An empty message
+// has no date.
+func messageDate(m tg.MessageClass) (int, bool) {
+	switch v := m.(type) {
+	case *tg.Message:
+		return v.Date, true
+	case *tg.MessageService:
+		return v.Date, true
+	}
+	return 0, false
 }
 
 // buildOffsetPeer constructs the InputPeer for getDialogs pagination offset.
@@ -220,8 +233,8 @@ func (c *GotdClient) parseDialogs(result tg.MessagesDialogsClass) []domain.Chat 
 	// Build message date index: msgID → date
 	msgDate := make(map[int]time.Time, len(msgs))
 	for _, raw := range msgs {
-		if m, ok := raw.(*tg.Message); ok {
-			msgDate[m.ID] = time.Unix(int64(m.Date), 0)
+		if date, ok := messageDate(raw); ok {
+			msgDate[raw.GetID()] = time.Unix(int64(date), 0)
 		}
 	}
 

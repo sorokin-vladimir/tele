@@ -11,6 +11,12 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Fixed
+
+- A chat whose last message is a call, a pin or another service message keeps
+  its place in the chat list by that message's date, and the chats after it in
+  the list are loaded too (#426).
+
 ## [2.1.9] - 2026-12-18
 
 ### Fixed

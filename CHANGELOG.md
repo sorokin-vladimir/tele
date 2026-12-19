@@ -11,6 +11,8 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+## [2.1.10] - 2026-12-19
+
 ### Added
 
 - Calls show in the chat as a bubble on the caller's side, such as

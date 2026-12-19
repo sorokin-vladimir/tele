@@ -1,6 +1,6 @@
 # 命令行
 
-> 本文译自 [cli.md](../cli.md)，对应提交 `8b52a1c`。译文与英文版不一致时，以英文版为准。本译文尚未经过母语者审校。如果发现翻译错误，欢迎[提交 issue](https://github.com/sorokin-vladimir/tele/issues)。
+> 本文译自 [cli.md](../cli.md)，对应提交 `1e6b14e`。译文与英文版不一致时，以英文版为准。本译文尚未经过母语者审校。如果发现翻译错误，欢迎[提交 issue](https://github.com/sorokin-vladimir/tele/issues)。
 
 不带命令运行 `tele` 会打开一个窗口。所有命令及其参数见 [commands.md](commands.md)。本页说明所有命令共同遵守的约定：如何命名、以什么退出码结束、JSON 输出是什么样子。
 
@@ -133,6 +133,7 @@
 ```json
 {"id":512,"date":"2026-10-25T09:12:00+03:00","sender_id":77,"sender":"Ada Lovelace","out":true,"text":"morning!","reply_to":511}
 {"id":513,"date":"2026-10-25T09:13:00+03:00","sender_id":42,"sender":"Bob","out":false,"media":{"kind":"voice","duration":12}}
+{"id":514,"date":"2026-10-25T09:20:00+03:00","sender_id":42,"sender":"Bob","out":false,"service":{"kind":"call","label":"Missed call","end":"missed"}}
 ```
 
 | 字段        | 含义                                                                                        |
@@ -143,7 +144,8 @@
 | `out`       | 是否是你发送的                                                                              |
 | `text`      | 文本，或媒体消息的说明文字；没有时省略                                                      |
 | `reply_to`  | 它所回复的消息的 id；不是回复时省略                                                         |
-| `media`     | 消息带的媒体，没有时省略：`kind`（`photo`、`video`、`round_video`、`voice`、`audio`、`sticker`、`gif`、`file`、`location` 或 `other`）以及媒体自身提供的信息：`duration`（秒）、`file_name`、`size`（字节）、`title`、`performer`、`emoji`。从不给出文件所在的位置：什么都不会下载 |
+| `media`     | 消息带的媒体，没有时省略：`kind`（`photo`、`video`、`round_video`、`voice`、`audio`、`sticker`、`gif`、`file`、`location` 或 `other`）以及媒体自身提供的信息：`duration`（秒）、`file_name`、`size`（字节）、`title`、`performer`、`emoji`。`kind` 为 `other` 的媒体是 tele 无法显示的内容，`noun` 说明它是什么：`poll`、`game`、`story`，tele 不认识时为 `media`。从不给出文件所在的位置：什么都不会下载 |
+| `service`   | 服务消息记录了发生的事；别人写的消息没有这个字段：`kind`（`call`、`pin`、`join`、`leave`、`add`、`remove`、`title`、`photo`、`photo_removed`、`create` 或 `other`）以及 `label`，即聊天中为它显示的文字，例如 `Missed call` 或 `Bob pinned a message`。通话还带有 `video`、`end`（`missed`、`busy`、`hangup` 或 `disconnect`）和 `duration`（秒）；`add` 和 `remove` 带有 `users`（每项有 `id` 和 `name`）；`pin` 带有 `pinned_id`；`title` 和 `create` 带有 `title`；`other` 带有 `noun`，例如 `gift` 或 `event` |
 
 <a id="tele-search---json"></a>
 ## `tele search --json`

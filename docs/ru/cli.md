@@ -1,6 +1,6 @@
 # Командная строка
 
-> Перевод [cli.md](../cli.md) на коммит `8b52a1c`. Если перевод расходится с английской версией, верна английская.
+> Перевод [cli.md](../cli.md) на коммит `1e6b14e`. Если перевод расходится с английской версией, верна английская.
 
 `tele` без команды открывает окно.
 Все команды и их флаги описаны в [commands.md](commands.md).
@@ -158,6 +158,7 @@
 ```json
 {"id":512,"date":"2026-10-25T09:12:00+03:00","sender_id":77,"sender":"Ada Lovelace","out":true,"text":"morning!","reply_to":511}
 {"id":513,"date":"2026-10-25T09:13:00+03:00","sender_id":42,"sender":"Bob","out":false,"media":{"kind":"voice","duration":12}}
+{"id":514,"date":"2026-10-25T09:20:00+03:00","sender_id":42,"sender":"Bob","out":false,"service":{"kind":"call","label":"Missed call","end":"missed"}}
 ```
 
 | Поле        | Что это                                                                                     |
@@ -168,7 +169,8 @@
 | `out`       | Отправили ли его вы                                                                         |
 | `text`      | Текст или подпись к медиа; отсутствует, если их нет                                         |
 | `reply_to`  | Id сообщения, на которое оно отвечает; отсутствует, если это не ответ                       |
-| `media`     | Какие медиа в нём, отсутствует, если их нет: `kind` (`photo`, `video`, `round_video`, `voice`, `audio`, `sticker`, `gif`, `file`, `location` или `other`) и то, что медиа сообщают о себе: `duration` в секундах, `file_name`, `size` в байтах, `title`, `performer`, `emoji`. Где лежит файл, не выводится никогда: ничего не скачивается |
+| `media`     | Какие медиа в нём, отсутствует, если их нет: `kind` (`photo`, `video`, `round_video`, `voice`, `audio`, `sticker`, `gif`, `file`, `location` или `other`) и то, что медиа сообщают о себе: `duration` в секундах, `file_name`, `size` в байтах, `title`, `performer`, `emoji`. Медиа вида `other` tele показать не может, и `noun` говорит, что это: `poll`, `game`, `story` или `media`, если tele не знает. Где лежит файл, не выводится никогда: ничего не скачивается |
+| `service`   | Что произошло, для служебного сообщения; отсутствует у сообщения, которое кто-то написал: `kind` (`call`, `pin`, `join`, `leave`, `add`, `remove`, `title`, `photo`, `photo_removed`, `create` или `other`) и `label`, то, что показывает для него чат, например `Missed call` или `Bob pinned a message`. У звонка добавляются `video`, `end` (`missed`, `busy`, `hangup` или `disconnect`) и `duration` в секундах; у `add` и `remove` — `users` (у каждого `id` и `name`); у `pin` — `pinned_id`; у `title` и `create` — `title`; у `other` — `noun`, например `gift` или `event` |
 
 <a id="tele-search---json"></a>
 ## `tele search --json`

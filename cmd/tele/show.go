@@ -110,14 +110,77 @@ func showMessages(ctx context.Context, a heldAccount, out io.Writer, chat string
 // within a major version (docs/cli.md). What a message does not have is left
 // out; a file is described and never pointed at.
 type messageJSON struct {
-	ID       int        `json:"id"`
-	Date     time.Time  `json:"date"`
-	SenderID int64      `json:"sender_id,omitempty"`
-	Sender   string     `json:"sender,omitempty"`
-	Out      bool       `json:"out"`
-	Text     string     `json:"text,omitempty"`
-	ReplyTo  int        `json:"reply_to,omitempty"`
-	Media    *mediaJSON `json:"media,omitempty"`
+	ID       int          `json:"id"`
+	Date     time.Time    `json:"date"`
+	SenderID int64        `json:"sender_id,omitempty"`
+	Sender   string       `json:"sender,omitempty"`
+	Out      bool         `json:"out"`
+	Text     string       `json:"text,omitempty"`
+	ReplyTo  int          `json:"reply_to,omitempty"`
+	Media    *mediaJSON   `json:"media,omitempty"`
+	Service  *serviceJSON `json:"service,omitempty"`
+}
+
+// serviceJSON is what a service message records: its kind, the words the
+// chat shows for it, and what tells one of a kind from another (#344).
+type serviceJSON struct {
+	Kind     string     `json:"kind"`
+	Label    string     `json:"label"`
+	Video    bool       `json:"video,omitempty"`
+	End      string     `json:"end,omitempty"`
+	Duration int        `json:"duration,omitempty"`
+	Title    string     `json:"title,omitempty"`
+	Users    []userJSON `json:"users,omitempty"`
+	PinnedID int        `json:"pinned_id,omitempty"`
+	Noun     string     `json:"noun,omitempty"`
+}
+
+type userJSON struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// serviceKinds names each kind of service message as JSON does.
+var serviceKinds = map[domain.ServiceKind]string{
+	domain.ServiceOther:        "other",
+	domain.ServiceCall:         "call",
+	domain.ServicePin:          "pin",
+	domain.ServiceJoin:         "join",
+	domain.ServiceLeave:        "leave",
+	domain.ServiceAdd:          "add",
+	domain.ServiceRemove:       "remove",
+	domain.ServiceTitle:        "title",
+	domain.ServicePhoto:        "photo",
+	domain.ServicePhotoRemoved: "photo_removed",
+	domain.ServiceCreate:       "create",
+}
+
+// callEnds names how a call ended as JSON does.
+var callEnds = map[domain.CallEnd]string{
+	domain.CallHangup:     "hangup",
+	domain.CallMissed:     "missed",
+	domain.CallBusy:       "busy",
+	domain.CallDisconnect: "disconnect",
+}
+
+// serviceOf is what m records, as JSON prints it.
+func serviceOf(m domain.Message) *serviceJSON {
+	a := m.Service
+	j := &serviceJSON{
+		Kind: serviceKinds[a.Kind], Label: m.ServiceText(),
+		Title: a.Title, PinnedID: a.PinnedMsgID, Noun: a.Noun,
+	}
+	if a.Kind == domain.ServiceCall {
+		j.Video, j.End, j.Duration = a.Video, callEnds[a.CallEnd], a.Duration
+	}
+	for i, id := range a.UserIDs {
+		u := userJSON{ID: id}
+		if i < len(a.UserNames) {
+			u.Name = a.UserNames[i]
+		}
+		j.Users = append(j.Users, u)
+	}
+	return j
 }
 
 type mediaJSON struct {
@@ -128,6 +191,9 @@ type mediaJSON struct {
 	Title     string `json:"title,omitempty"`
 	Performer string `json:"performer,omitempty"`
 	Emoji     string `json:"emoji,omitempty"`
+	// Noun says what media of kind "other" is, which tele cannot show:
+	// "poll", "game", or "media" when nobody named it (#344).
+	Noun string `json:"noun,omitempty"`
 }
 
 // mediaKinds names each kind of media as JSON does.
@@ -170,6 +236,12 @@ func messageOf(m domain.Message, me project.LoggedInUser) messageJSON {
 			Kind: mediaKinds[r.Kind], Duration: r.Duration, FileName: r.FileName, Size: r.Size,
 			Title: r.Title, Performer: r.Performer, Emoji: r.Emoji,
 		}
+		if r.Kind == domain.MediaUnsupported {
+			j.Media.Noun = r.What()
+		}
+	}
+	if m.Service != nil {
+		j.Service = serviceOf(m)
 	}
 	return j
 }

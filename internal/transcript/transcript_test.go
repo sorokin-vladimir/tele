@@ -100,6 +100,29 @@ func TestBody_OfAServiceMessage(t *testing.T) {
 	}
 }
 
+// A service message already says who did it, so its line has no name of its
+// own, and its text starts in the same column as everybody's. A reply to it
+// quotes it the same way (#344).
+func TestText_AServiceMessageIsNotNamedTwice(t *testing.T) {
+	pin := &domain.ServiceAction{Kind: domain.ServicePin}
+	msgs := []domain.Message{
+		{ID: 1, Date: at(25, 9, 0), SenderName: "Bob", Text: "hi"},
+		{ID: 2, Date: at(25, 9, 1), SenderName: "Bob", Service: pin},
+		{ID: 3, Date: at(25, 9, 2), SenderName: "Alice", Text: "ok", ReplyToMsgID: 2},
+	}
+
+	got := transcript.Text(msgs, transcript.Format{NameWidth: 20, Location: time.UTC})
+
+	want := "2026-10-25\n" +
+		"09:00 Bob:    hi\n" +
+		"09:01         Bob pinned a message\n" +
+		"09:02 Alice:  ok\n" +
+		"  ↳ Bob pinned a message\n"
+	if got != want {
+		t.Errorf("printed\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestText_NamesYourOwnMessagesAsSelf(t *testing.T) {
 	msgs := []domain.Message{
 		{ID: 1, Date: at(25, 9, 0), SenderName: "Bob", Text: "hi"},

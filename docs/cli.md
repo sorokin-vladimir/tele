@@ -144,6 +144,7 @@ One that got 6 stays in the chat, for a person to retry or discard in a window.
 ```json
 {"id":512,"date":"2026-10-25T09:12:00+03:00","sender_id":77,"sender":"Ada Lovelace","out":true,"text":"morning!","reply_to":511}
 {"id":513,"date":"2026-10-25T09:13:00+03:00","sender_id":42,"sender":"Bob","out":false,"media":{"kind":"voice","duration":12}}
+{"id":514,"date":"2026-10-25T09:20:00+03:00","sender_id":42,"sender":"Bob","out":false,"service":{"kind":"call","label":"Missed call","end":"missed"}}
 ```
 
 | Field       | What it is                                                                                  |
@@ -154,7 +155,8 @@ One that got 6 stays in the chat, for a person to retry or discard in a window.
 | `out`       | Whether you sent it                                                                         |
 | `text`      | Its text, or a media message's caption; left out when there is none                         |
 | `reply_to`  | The id of the message it answers; left out when it answers none                             |
-| `media`     | What media it carries, left out when it carries none: `kind` (`photo`, `video`, `round_video`, `voice`, `audio`, `sticker`, `gif`, `file`, `location` or `other`) and what the media says about itself: `duration` in seconds, `file_name`, `size` in bytes, `title`, `performer`, `emoji`. Never where a file is: nothing is downloaded |
+| `media`     | What media it carries, left out when it carries none: `kind` (`photo`, `video`, `round_video`, `voice`, `audio`, `sticker`, `gif`, `file`, `location` or `other`) and what the media says about itself: `duration` in seconds, `file_name`, `size` in bytes, `title`, `performer`, `emoji`. Media of kind `other` is something tele cannot show, and `noun` says what it is: `poll`, `game`, `story`, or `media` when tele does not know. Never where a file is: nothing is downloaded |
+| `service`   | What happened, for a service message, left out for a message someone wrote: `kind` (`call`, `pin`, `join`, `leave`, `add`, `remove`, `title`, `photo`, `photo_removed`, `create` or `other`) and `label`, what the chat shows for it, such as `Missed call` or `Bob pinned a message`. A call adds `video`, `end` (`missed`, `busy`, `hangup` or `disconnect`) and `duration` in seconds; `add` and `remove` add `users` (`id` and `name` each); `pin` adds `pinned_id`; `title` and `create` add `title`; `other` adds `noun`, such as `gift` or `event` |
 
 ## `tele search --json`
 

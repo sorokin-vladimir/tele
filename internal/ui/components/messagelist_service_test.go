@@ -69,6 +69,17 @@ func TestMessageList_AnUnsupportedActionSaysWhereToSeeIt(t *testing.T) {
 	lineWith(t, ml.View(), "📦 gift (you can open it in another client)")
 }
 
+// A reply to a service message quotes what it says, as a reply to any
+// message quotes its text (#344).
+func TestMessageList_AReplyQuotesTheServiceMessage(t *testing.T) {
+	ml := components.NewMessageList(20, 80)
+	pin := serviceMsg(domain.ServiceAction{Kind: domain.ServicePin})
+	pin.ID = 2
+	reply := domain.Message{ID: 3, ChatID: 1, SenderName: "Bob", Text: "why?", Date: time.Now(), ReplyToMsgID: 2}
+	ml.SetMessages([]domain.Message{pin, reply})
+	lineWith(t, ml.View(), "▌ Alice pinned a message")
+}
+
 // Copying a service message copies what it says (#344).
 func TestMessageList_CopiesWhatAServiceMessageSays(t *testing.T) {
 	ml := components.NewMessageList(20, 80)

@@ -18,6 +18,11 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
   leaving, added or removed, a new group name or photo, and other service
   messages show as a line in the middle of the chat. They can be copied and
   deleted, but not replied to, reacted to, forwarded or edited (#344, #427).
+- `tele show --json` prints a service message with a `service` object: its
+  kind, the words the chat shows for it, and how a call went. Media tele
+  cannot show keeps kind `other` and adds `noun`, such as `poll`. `tele show`
+  prints a service message without a sender column, since its text names who
+  did it (#344, #427).
 
 ### Changed
 

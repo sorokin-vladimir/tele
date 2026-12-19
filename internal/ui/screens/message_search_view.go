@@ -48,7 +48,12 @@ func (m *MessageSearchModel) renderResult(f project.FoundMessage, inner int, sel
 		}
 	}
 	var said string
-	if text := strings.Join(strings.Fields(f.Message.Text), " "); text != "" || f.Message.Media == nil {
+	text := f.Message.Text
+	if f.Message.Service != nil {
+		// A service message says what happened, as the chat does (#344).
+		text = f.Message.ServiceText()
+	}
+	if text := strings.Join(strings.Fields(text), " "); text != "" || f.Message.Media == nil {
 		said = snippet(text, m.shown, width, plain, mark)
 	} else {
 		label := f.Message.Media.Label()

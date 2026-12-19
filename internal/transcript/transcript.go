@@ -43,7 +43,9 @@ func Text(msgs []domain.Message, f Format) string {
 	nameW := 0
 	for _, m := range msgs {
 		byID[m.ID] = m
-		nameW = max(nameW, ansi.StringWidth(f.Name(m)))
+		if m.Service == nil {
+			nameW = max(nameW, ansi.StringWidth(f.Name(m)))
+		}
 	}
 	indent := strings.Repeat(" ", len("15:04 ")+nameW+len(":  "))
 
@@ -55,8 +57,12 @@ func Text(msgs []domain.Message, f Format) string {
 			day = d
 			b.WriteString(d + "\n")
 		}
-		name := f.Name(m) + ":"
-		fmt.Fprintf(&b, "%s %s%s  ", t.Format("15:04"), name, strings.Repeat(" ", nameW+1-ansi.StringWidth(name)))
+		// A service message says who did it itself, so its line names nobody.
+		name := ""
+		if m.Service == nil {
+			name = f.Name(m) + ":"
+		}
+		fmt.Fprintf(&b, "%s %s%s  ", t.Format("15:04"), name, strings.Repeat(" ", max(nameW+1-ansi.StringWidth(name), 0)))
 		for i, line := range strings.Split(Body(m), "\n") {
 			if i > 0 {
 				b.WriteString(indent)
@@ -92,6 +98,9 @@ func (f Format) quote(id int, byID map[int]domain.Message) string {
 		return fmt.Sprintf("reply to %d", id)
 	}
 	first, _, _ := strings.Cut(Body(orig), "\n")
+	if orig.Service != nil {
+		return ansi.Truncate(first, quoteWidth, "…")
+	}
 	return f.Name(orig) + ": " + ansi.Truncate(first, quoteWidth, "…")
 }
 

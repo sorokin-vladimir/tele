@@ -174,7 +174,7 @@ func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverrid
 		orig := ml.findMessage(msg.ReplyToMsgID)
 		var minW int
 		if orig != nil {
-			minW = measurePreviewBlock(replyName(orig), firstLine(orig.Text), maxContentW)
+			minW = measurePreviewBlock(replyName(orig), quotedText(orig), maxContentW)
 		} else {
 			w := lipgloss.Width(quoteGlyph + theme.S().Quote.Render("Original not available"))
 			if w > maxContentW {
@@ -328,7 +328,7 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 		if orig != nil {
 			origSenderID = orig.SenderID
 			name = replyName(orig)
-			snippet = firstLine(orig.Text)
+			snippet = quotedText(orig)
 		}
 		sideLines = append(sideLines, ml.renderPreviewLines(origSenderID, name, snippet, actualW, bs)...)
 		if msg.Text != "" || rich || msg.Media != nil {

@@ -170,6 +170,21 @@ func TestMessageSearch_TheSnippetShowsTheMatch(t *testing.T) {
 	assert.Contains(t, lines[7], "Voice 0:12")
 }
 
+// A service message found says what happened, in the words the chat shows
+// (#344).
+func TestMessageSearch_AServiceMessageSaysWhatHappened(t *testing.T) {
+	m := screens.NewMessageSearchModel(aliceHere, 100, 40, keys.DefaultKeyMap()).WithNow(func() time.Time { return searchNow })
+
+	m = answered(t, m, "deploy",
+		project.FoundMessage{Chat: "Alice", Message: domain.Message{ID: 9, ChatID: 1, SenderName: "Bob", Date: searchNow,
+			Service: &domain.ServiceAction{Kind: domain.ServiceTitle, Title: "deploy"}}},
+	)
+
+	lines := searchLines(m)
+	require.GreaterOrEqual(t, len(lines), 5)
+	assert.Contains(t, lines[4], `Bob changed the group name to "deploy"`)
+}
+
 // A question that fails leaves the window as it was before it was asked: the
 // failure itself is a toast, shown by whoever asked (#349).
 func TestMessageSearch_AFailureLeavesWhatWasThere(t *testing.T) {

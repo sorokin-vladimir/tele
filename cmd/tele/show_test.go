@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -241,6 +242,45 @@ func TestShow_ATopicOfAForum(t *testing.T) {
 
 	if len(acc.historyAsked) != 1 || acc.historyAsked[0].h != (domain.HistoryKey{ChatID: 300, TopicID: 17}) {
 		t.Errorf("asked %+v", acc.historyAsked)
+	}
+}
+
+// A service message prints what happened as an object of its own, with the
+// words the chat shows and what a script needs to tell one from another;
+// unsupported media keeps its kind and adds what it is (#344, #427).
+func TestShowJSON_ServiceMessagesAndUnsupportedMedia(t *testing.T) {
+	bob := func(id, minute int, a domain.ServiceAction) domain.Message {
+		return domain.Message{ID: id, Date: at(25, 9, minute), SenderID: 42, SenderName: "Bob", Service: &a}
+	}
+	msgs := []domain.Message{
+		bob(600, 0, domain.ServiceAction{Kind: domain.ServiceCall, Video: true, CallEnd: domain.CallMissed}),
+		bob(601, 1, domain.ServiceAction{Kind: domain.ServiceCall, CallEnd: domain.CallHangup, Duration: 125}),
+		bob(602, 2, domain.ServiceAction{Kind: domain.ServiceAdd, UserIDs: []int64{5}, UserNames: []string{"Carol"}}),
+		bob(603, 3, domain.ServiceAction{Kind: domain.ServicePin, PinnedMsgID: 3}),
+		bob(604, 4, domain.ServiceAction{Kind: domain.ServiceTitle, Title: "Hikers"}),
+		bob(605, 5, domain.ServiceAction{Kind: domain.ServiceOther, Noun: "gift"}),
+		{ID: 606, Date: at(25, 9, 6), SenderID: 42, SenderName: "Bob",
+			Media: &domain.MediaRef{Kind: domain.MediaUnsupported, Noun: "poll"}},
+	}
+	var out bytes.Buffer
+
+	if err := showJSON(&out, msgs, me); err != nil {
+		t.Fatal(err)
+	}
+
+	head := func(id, minute int) string {
+		return fmt.Sprintf(`{"id":%d,"date":"2026-10-25T09:%02d:00Z","sender_id":42,"sender":"Bob","out":false,`, id, minute)
+	}
+	want := "" +
+		head(600, 0) + `"service":{"kind":"call","label":"Missed video call","video":true,"end":"missed"}}` + "\n" +
+		head(601, 1) + `"service":{"kind":"call","label":"Incoming call, 2:05","end":"hangup","duration":125}}` + "\n" +
+		head(602, 2) + `"service":{"kind":"add","label":"Bob added Carol","users":[{"id":5,"name":"Carol"}]}}` + "\n" +
+		head(603, 3) + `"service":{"kind":"pin","label":"Bob pinned a message","pinned_id":3}}` + "\n" +
+		head(604, 4) + `"service":{"kind":"title","label":"Bob changed the group name to \"Hikers\"","title":"Hikers"}}` + "\n" +
+		head(605, 5) + `"service":{"kind":"other","label":"gift (not supported)","noun":"gift"}}` + "\n" +
+		head(606, 6) + `"media":{"kind":"other","noun":"poll"}}` + "\n"
+	if out.String() != want {
+		t.Errorf("printed\n%s\nwant\n%s", out.String(), want)
 	}
 }
 

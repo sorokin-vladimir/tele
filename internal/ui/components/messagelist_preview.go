@@ -20,6 +20,15 @@ func replyName(orig *domain.Message) string {
 	return "?"
 }
 
+// quotedText is what a reply quotes of the message it answers: the first line
+// of its text, or what a service message says happened (#344).
+func quotedText(orig *domain.Message) string {
+	if orig.Service != nil {
+		return orig.ServiceText()
+	}
+	return firstLine(orig.Text)
+}
+
 func firstLine(s string) string {
 	if idx := strings.IndexByte(s, '\n'); idx >= 0 {
 		return s[:idx]

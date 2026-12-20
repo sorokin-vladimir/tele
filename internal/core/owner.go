@@ -44,6 +44,13 @@ type Owner struct {
 	authFlow *internaltg.AuthFlow
 
 	events <-chan store.Event
+	// dialogs carries the answers about chats first met in an update back into
+	// the update loop, which alone applies them (#379).
+	dialogs chan store.Event
+	// newChats are the chats first met in an update whose dialog has not been
+	// answered yet, each with the messages whose notification waits for it.
+	// Touched by the update loop alone.
+	newChats map[int64][]store.Event
 	// clients are the attached clients, each with its own subscriptions and
 	// its own stream. Nothing the owner says is shared between them on the way
 	// out (#309).
@@ -154,6 +161,8 @@ func New(cfg *config.Config, log *zap.Logger, st *state.State, client Connection
 		focus:         newFocusRegistry(),
 		outboxWake:    make(chan struct{}, 1),
 		uploadCancels: make(map[string]context.CancelFunc),
+		dialogs:       make(chan store.Event, 1),
+		newChats:      make(map[int64][]store.Event),
 	}
 	o.ctx, o.cancel = context.WithCancel(context.Background())
 	o.cfg.Store(cfg)

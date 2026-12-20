@@ -50,6 +50,10 @@ type Client interface {
 	// FetchChat asks Telegram for the chat an address names, one the account
 	// has no dialog with; one it does not answer with is PeerNotFound (#348).
 	FetchChat(ctx context.Context, peer domain.Peer) (domain.Chat, error)
+	// GetPeerDialog asks Telegram for the one dialog an address names: the
+	// chat with its counters, read pointers, mute and folder, as the dialog
+	// list would have it; one it has no dialog for is PeerNotFound (#379).
+	GetPeerDialog(ctx context.Context, peer domain.Peer) (domain.Chat, error)
 	// GetForumTopicsByID fetches the current state of named topics of a forum.
 	GetForumTopicsByID(ctx context.Context, peer domain.Peer, ids []int) (ForumTopicsPage, error)
 	// RefreshMessage re-fetches a single message to obtain fresh media file

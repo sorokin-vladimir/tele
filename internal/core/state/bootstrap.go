@@ -16,6 +16,16 @@ func (s *State) SetDialogs(chats []domain.Chat) {
 	}
 }
 
+// ApplyDialog writes one chat's dialog as Telegram stated it, the way the
+// dialog list writes each of its rows. Unlike a bulk load it describes one
+// difference, so it commits one (#379).
+func (s *State) ApplyDialog(chat domain.Chat) Change {
+	s.st.SetChat(chat)
+	c := Change{Kind: ChangeDialog, ChatID: chat.ID, UnreadChanged: true}
+	s.commit(c)
+	return c
+}
+
 // SetFolderFilters writes the account's folder filters. Like SetDialogs, a bulk
 // load that commits no Change.
 func (s *State) SetFolderFilters(f []domain.FolderFilter) {

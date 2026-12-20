@@ -40,6 +40,10 @@ const (
 	// named in Event.MsgIDs again, or the first page when Event.TopicsPage is
 	// set, since only that page states the order topics are pinned in.
 	EventTopicsChanged
+	// EventDialogLoaded is the owner's own: Telegram answered about the dialog
+	// of a chat first met in an update. Event.Chat is that dialog, nil when it
+	// could not be read; Event.ChatID names the chat either way (#379).
+	EventDialogLoaded
 )
 
 type Event struct {

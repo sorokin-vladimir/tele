@@ -39,6 +39,8 @@ func (o *Owner) RunUpdates(ctx context.Context) {
 			o.log.Debug("incoming update", zap.Int("kind", int(evt.Kind)))
 			o.heard()
 			o.handleEvent(evt)
+		case evt := <-o.dialogs:
+			o.handleEvent(evt)
 		}
 	}
 }
@@ -68,6 +70,9 @@ func (o *Owner) handleEvent(evt store.Event) {
 		// reading the topics again, and the read is what commits.
 		o.topicsChanged(evt)
 		return
+	case store.EventDialogLoaded:
+		o.dialogLoaded(evt)
+		return
 	}
 
 	// Applying commits, and the owner's commit listener publishes the resulting
@@ -78,6 +83,7 @@ func (o *Owner) handleEvent(evt store.Event) {
 	// and the second time changes nothing: no banner, no toast, no row flash
 	// (ADR 0016). The notification is still decided once, from one snapshot, and
 	// both sinks still get the same value (#192, ADR 0013).
+	o.meetChat(evt)
 	c, changed := state.Apply(o.state, evt)
 	if !changed {
 		return
@@ -87,23 +93,35 @@ func (o *Owner) handleEvent(evt store.Event) {
 	}
 
 	focused := o.focus.showing
-	now := o.telegramNow()
+	if held, waiting := o.newChats[evt.Message.ChatID]; waiting && evt.Kind == store.EventNewMessage {
+		// Whether this chat is muted or archived is not known until its dialog
+		// is answered, so the decision waits for it (#379).
+		o.newChats[evt.Message.ChatID] = append(held, evt)
+	} else {
+		o.notify(evt, focused)
+	}
+	o.publishIncoming(evt, focused)
+}
+
+// notify decides whether evt deserves the person's attention and hands the
+// decision to both sinks.
+func (o *Owner) notify(evt store.Event, focused func(domain.HistoryKey) bool) {
 	// One snapshot for the decision and both gates: a reload between two reads
 	// would deliver a body rendered under one config to a sink chosen under
 	// another.
 	notify := o.Config().UI.Notifications
-	if n, ok := decideNotification(o.state.Store(), evt, focused,
-		notify.Preview, now); ok {
-		if notify.Desktop {
-			if err := o.notifier.Notify(n.Title, n.Body); err != nil {
-				o.log.Warn("desktop notification failed", zap.Error(err))
-			}
-		}
-		if notify.Toast {
-			o.publishNotification(n)
+	n, ok := decideNotification(o.state.Store(), evt, focused, notify.Preview, o.telegramNow())
+	if !ok {
+		return
+	}
+	if notify.Desktop {
+		if err := o.notifier.Notify(n.Title, n.Body); err != nil {
+			o.log.Warn("desktop notification failed", zap.Error(err))
 		}
 	}
-	o.publishIncoming(evt, focused)
+	if notify.Toast {
+		o.publishNotification(n)
+	}
 }
 
 // Bootstrap loads the authoritative dialog list and folder filters once the

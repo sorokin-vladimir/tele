@@ -52,6 +52,9 @@ const (
 	// ChangeTopics reports that what is known about a forum's topics changed:
 	// a page or a topic was read from Telegram, or a topic was deleted (#275).
 	ChangeTopics
+	// ChangeDialog reports that one chat's dialog was read from Telegram: its
+	// counters, read pointers, mute and folder are now Telegram's (#379).
+	ChangeDialog
 )
 
 // Change describes one applied difference in domain state, carrying what a

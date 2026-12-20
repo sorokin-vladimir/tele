@@ -132,7 +132,7 @@ func setupDispatcher(
 		log.Debug("dispatcher: new message",
 			zap.Int64("chat_id", msg.ChatID), zap.Int("msg_id", msg.ID), zap.Bool("out", msg.IsOut))
 		select {
-		case mustDeliver <- store.Event{Kind: store.EventNewMessage, Message: msg}:
+		case mustDeliver <- store.Event{Kind: store.EventNewMessage, Message: msg, Chat: chatFromEntities(e, raw)}:
 		case <-ctx.Done():
 		}
 		return nil
@@ -420,6 +420,31 @@ func extractPeerID(raw tg.MessageClass) int64 {
 		return p.ChannelID
 	}
 	return 0
+}
+
+// chatFromEntities is the chat raw belongs to, as the update's own entities
+// describe it, or nil when they hold no usable entity for it (#379).
+func chatFromEntities(e tg.Entities, raw tg.MessageClass) *domain.Chat {
+	var chat domain.Chat
+	var ok bool
+	// A min entity's access hash does not address the chat, so it describes
+	// nothing a later call could reach.
+	switch p := messagePeer(raw).(type) {
+	case *tg.PeerUser:
+		if u := e.Users[p.UserID]; u != nil && !u.Min {
+			chat, ok = convertUser(u)
+		}
+	case *tg.PeerChat:
+		chat, ok = convertGroupChat(e.Chats[p.ChatID])
+	case *tg.PeerChannel:
+		if ch := e.Channels[p.ChannelID]; ch != nil && !ch.Min {
+			chat, ok = convertChannel(ch)
+		}
+	}
+	if !ok {
+		return nil
+	}
+	return &chat
 }
 
 func isPeerUser(raw tg.MessageClass) bool {

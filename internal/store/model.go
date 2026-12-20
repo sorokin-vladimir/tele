@@ -43,8 +43,13 @@ const (
 )
 
 type Event struct {
-	Kind      EventKind
-	Message   domain.Message
+	Kind    EventKind
+	Message domain.Message
+	// Chat is the chat of an EventNewMessage as the update's own entities
+	// describe it, address included: enough to add a chat the account has no
+	// row for, never the counters, mute or folder a dialog carries. nil when
+	// the update brought no usable entity for it (#379).
+	Chat      *domain.Chat
 	ChatID    int64
 	ReadMaxID int
 	MsgID     int

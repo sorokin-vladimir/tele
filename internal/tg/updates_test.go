@@ -54,6 +54,143 @@ func TestSetupDispatcher_NewMessage(t *testing.T) {
 	}
 }
 
+// A message names its chat by id alone, and a chat the account has no row for
+// would stay unknown until the next dialog list. The update carries the chat's
+// entity, so the event carries the chat as that entity describes it, address
+// included (#379).
+func TestSetupDispatcher_ANewMessageCarriesItsChatFromTheUpdate(t *testing.T) {
+	dispatcher, mustDeliver, _ := newTestDispatcher(t, noSuppress)
+
+	err := dispatcher.Handle(context.Background(), &tg.Updates{
+		Updates: []tg.UpdateClass{&tg.UpdateNewMessage{
+			Message: &tg.Message{ID: 1, PeerID: &tg.PeerUser{UserID: 99},
+				FromID: &tg.PeerUser{UserID: 99}, Message: "hi", Date: int(time.Now().Unix())},
+			Pts: 1, PtsCount: 1,
+		}},
+		Users: []tg.UserClass{&tg.User{ID: 99, AccessHash: 990, FirstName: "Stranger"}},
+	})
+	require.NoError(t, err)
+
+	select {
+	case evt := <-mustDeliver:
+		require.NotNil(t, evt.Chat)
+		assert.Equal(t, int64(99), evt.Chat.ID)
+		assert.Equal(t, "Stranger", evt.Chat.Title)
+		assert.Equal(t, domain.Peer{ID: 99, Type: domain.PeerUser, AccessHash: 990}, evt.Chat.Peer)
+	case <-time.After(time.Second):
+		t.Fatal("no event received")
+	}
+}
+
+// Being added to a group arrives as a service message in it, and a group or
+// channel the account never had a row for is described by the update the same
+// way a person is (#379).
+func TestSetupDispatcher_AGroupOrChannelMessageCarriesItsChatFromTheUpdate(t *testing.T) {
+	now := int(time.Now().Unix())
+	tests := []struct {
+		name   string
+		update tg.UpdateClass
+		chats  []tg.ChatClass
+		want   domain.Chat
+	}{
+		{
+			name: "added to a basic group",
+			update: &tg.UpdateNewMessage{Message: &tg.MessageService{ID: 1,
+				PeerID: &tg.PeerChat{ChatID: 7}, FromID: &tg.PeerUser{UserID: 3}, Date: now,
+				Action: &tg.MessageActionChatAddUser{Users: []int64{42}}}, Pts: 1, PtsCount: 1},
+			chats: []tg.ChatClass{&tg.Chat{ID: 7, Title: "Group"}},
+			want:  domain.Chat{ID: 7, Title: "Group", Peer: domain.Peer{ID: 7, Type: domain.PeerGroup}},
+		},
+		{
+			name: "supergroup",
+			update: &tg.UpdateNewChannelMessage{Message: &tg.Message{ID: 1,
+				PeerID: &tg.PeerChannel{ChannelID: 8}, FromID: &tg.PeerUser{UserID: 3},
+				Message: "hi", Date: now}, Pts: 1, PtsCount: 1},
+			chats: []tg.ChatClass{&tg.Channel{ID: 8, AccessHash: 80, Title: "Super", Megagroup: true}},
+			want: domain.Chat{ID: 8, Title: "Super",
+				Peer: domain.Peer{ID: 8, Type: domain.PeerSuperGroup, AccessHash: 80}},
+		},
+		{
+			name: "channel",
+			update: &tg.UpdateNewChannelMessage{Message: &tg.Message{ID: 1,
+				PeerID: &tg.PeerChannel{ChannelID: 9}, Message: "post", Date: now}, Pts: 1, PtsCount: 1},
+			chats: []tg.ChatClass{&tg.Channel{ID: 9, AccessHash: 90, Title: "News", Broadcast: true}},
+			want: domain.Chat{ID: 9, Title: "News",
+				Peer: domain.Peer{ID: 9, Type: domain.PeerChannel, AccessHash: 90}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dispatcher, mustDeliver, _ := newTestDispatcher(t, noSuppress)
+
+			err := dispatcher.Handle(context.Background(), &tg.Updates{
+				Updates: []tg.UpdateClass{tt.update},
+				Users:   []tg.UserClass{&tg.User{ID: 3, AccessHash: 30, FirstName: "Adder"}},
+				Chats:   tt.chats,
+			})
+			require.NoError(t, err)
+
+			select {
+			case evt := <-mustDeliver:
+				require.NotNil(t, evt.Chat)
+				assert.Equal(t, tt.want, *evt.Chat)
+			case <-time.After(time.Second):
+				t.Fatal("no event received")
+			}
+		})
+	}
+}
+
+// A min entity carries an access hash that does not address the chat, and an
+// update may bring no entity at all. Neither describes a chat the account can
+// reach, so the event carries none rather than a chat no call could use
+// (#379).
+func TestSetupDispatcher_NoUsableEntityCarriesNoChat(t *testing.T) {
+	now := int(time.Now().Unix())
+	tests := []struct {
+		name    string
+		updates *tg.Updates
+	}{
+		{
+			name: "min user",
+			updates: &tg.Updates{
+				Updates: []tg.UpdateClass{&tg.UpdateNewMessage{Message: &tg.Message{ID: 1,
+					PeerID: &tg.PeerUser{UserID: 99}, Message: "hi", Date: now}, Pts: 1, PtsCount: 1}},
+				Users: []tg.UserClass{&tg.User{ID: 99, AccessHash: 990, FirstName: "Min", Min: true}},
+			},
+		},
+		{
+			name: "min channel",
+			updates: &tg.Updates{
+				Updates: []tg.UpdateClass{&tg.UpdateNewChannelMessage{Message: &tg.Message{ID: 1,
+					PeerID: &tg.PeerChannel{ChannelID: 9}, Message: "post", Date: now}, Pts: 1, PtsCount: 1}},
+				Chats: []tg.ChatClass{&tg.Channel{ID: 9, AccessHash: 90, Title: "News", Min: true}},
+			},
+		},
+		{
+			name: "no entity",
+			updates: &tg.Updates{
+				Updates: []tg.UpdateClass{&tg.UpdateNewMessage{Message: &tg.Message{ID: 1,
+					PeerID: &tg.PeerUser{UserID: 99}, Message: "hi", Date: now}, Pts: 1, PtsCount: 1}},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dispatcher, mustDeliver, _ := newTestDispatcher(t, noSuppress)
+
+			require.NoError(t, dispatcher.Handle(context.Background(), tt.updates))
+
+			select {
+			case evt := <-mustDeliver:
+				assert.Nil(t, evt.Chat)
+			case <-time.After(time.Second):
+				t.Fatal("no event received")
+			}
+		})
+	}
+}
+
 // A service message arriving live lands in its chat like any other message,
 // with the people it names named from the update (#344).
 func TestSetupDispatcher_DeliversAServiceMessage(t *testing.T) {

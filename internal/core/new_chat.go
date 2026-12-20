@@ -4,6 +4,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/sorokin-vladimir/tele/internal/domain"
+	"github.com/sorokin-vladimir/tele/internal/priority"
 	"github.com/sorokin-vladimir/tele/internal/store"
 )
 
@@ -63,6 +64,12 @@ func (o *Owner) dialogLoaded(evt store.Event) {
 	delete(o.newChats, evt.ChatID)
 	if evt.Chat != nil {
 		o.state.ApplyDialog(*evt.Chat)
+		if evt.Chat.IsForum {
+			// What the dialog list's forums get after it, this one gets now:
+			// the first page of topics its badge is counted from.
+			chats := []domain.Chat{*evt.Chat}
+			o.spawn(func() { o.loadForumTopics(priority.InBackground(o.ctx), chats) })
+		}
 	}
 	for _, m := range held {
 		o.notify(m, o.focus.showing)

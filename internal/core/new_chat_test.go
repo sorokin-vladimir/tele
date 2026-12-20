@@ -14,6 +14,7 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/core/state"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/store"
+	internaltg "github.com/sorokin-vladimir/tele/internal/tg"
 )
 
 // dialogAnswer is what one GetPeerDialog call comes back with.
@@ -31,6 +32,8 @@ type dialogConn struct {
 
 	mu    sync.Mutex
 	asked []domain.Peer
+	// topicsOf is every forum whose first page of topics was read.
+	topicsOf []int64
 }
 
 func newDialogConn() *dialogConn {
@@ -47,6 +50,24 @@ func (c *dialogConn) GetPeerDialog(ctx context.Context, peer domain.Peer) (domai
 	case <-ctx.Done():
 		return domain.Chat{}, ctx.Err()
 	}
+}
+
+// GetForumTopics records which forum's first page was read, answering none.
+func (c *dialogConn) GetForumTopics(_ context.Context, peer domain.Peer, _ internaltg.TopicsOffset, _ int) (internaltg.ForumTopicsPage, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.topicsOf = append(c.topicsOf, peer.ID)
+	return internaltg.ForumTopicsPage{}, nil
+}
+
+func (c *dialogConn) GetForumTopicsByID(context.Context, domain.Peer, []int) (internaltg.ForumTopicsPage, error) {
+	return internaltg.ForumTopicsPage{}, nil
+}
+
+func (c *dialogConn) topicPagesRead() []int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]int64(nil), c.topicsOf...)
 }
 
 func (c *dialogConn) askedPeers() []domain.Peer {
@@ -212,6 +233,31 @@ func TestNewChat_AKnownChatIsNotReplacedByItsUpdate(t *testing.T) {
 	assert.Equal(t, "Known", c.Title)
 	assert.True(t, c.IsMuted)
 	assert.Empty(t, conn.askedPeers())
+}
+
+// The dialog list is followed by the first page of every forum's topics, which
+// is what a forum's badge is counted from. A forum first met in an update gets
+// the same, once its dialog is in (#379).
+func TestNewChat_AForumReadsItsFirstPageOfTopics(t *testing.T) {
+	conn := newDialogConn()
+	_, events, _ := newChatOwner(t, conn, &recordingNotifier{})
+	forum := domain.Chat{ID: 50, Title: "Forum", IsForum: true,
+		Peer: domain.Peer{ID: 50, Type: domain.PeerSuperGroup, AccessHash: 500}}
+
+	chat := forum
+	events <- store.Event{
+		Kind:    store.EventNewMessage,
+		Message: domain.Message{ID: 1, ChatID: forum.ID, SenderID: 3, Text: "hi", Date: time.Now()},
+		Chat:    &chat,
+	}
+	require.Eventually(t, func() bool { return len(conn.askedPeers()) == 1 },
+		time.Second, 5*time.Millisecond)
+	assert.Empty(t, conn.topicPagesRead(), "topics wait for the dialog")
+	conn.answers <- dialogAnswer{chat: forum}
+
+	require.Eventually(t, func() bool { return len(conn.topicPagesRead()) == 1 },
+		time.Second, 5*time.Millisecond)
+	assert.Equal(t, []int64{forum.ID}, conn.topicPagesRead())
 }
 
 // A chat the account has no row for appears with its first message, and its

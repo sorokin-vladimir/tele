@@ -11,6 +11,15 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Fixed
+
+- A new chat shows in the chat list as soon as its first message arrives,
+  instead of after the next restart: someone writing to you for the first
+  time, a chat you started on another device, a group you were added to, or a
+  deleted chat someone writes to again. Its first message notifies only if
+  Telegram has not archived or muted the chat. A channel you join is still
+  shown only after a restart (#379, #433).
+
 ## [2.1.10] - 2026-12-19
 
 ### Added

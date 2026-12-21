@@ -42,6 +42,12 @@ ui:
   # without asking.
   confirm_quit: false
 
+  # The time on a message, as a Go time layout: each part of the moment
+  # Mon Jan 2 15:04:05 2006 stands for that part of the time. 15:04 shows
+  # 14:05, 3:04 PM shows 2:05 PM, 02.01 15:04 shows 18.11 14:05. A layout with
+  # no time in it is refused and 15:04 is used. See docs/configuration.md.
+  date_format: "15:04"
+
   # Themes. Leaving this out gives the built-in tele-dark and tele-light,
   # switched by the terminal background. Name one theme to use it whatever the
   # background is, or fill the slots one at a time. Eight ported palettes ship

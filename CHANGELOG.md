@@ -11,6 +11,13 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ui.date_format` now sets the time on a message: in a bubble and under a
+  sticker or a round video, as a Go time layout such as `02.01 15:04` or
+  `3:04 PM`. It was read and then ignored. A layout with no time in it is
+  refused with a warning, and `15:04` is used (#238).
+
 ## [2.1.10] - 2026-12-19
 
 ### Added

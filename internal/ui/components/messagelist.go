@@ -21,6 +21,7 @@ type MessageList struct {
 	renderer        media.Renderer
 	maxMediaPx      int        // photos.max_long_side_px; 0 => media package default
 	imageMode       media.Mode // inline-image backend; static stickers render in Kitty only
+	dateFormat      string     // ui.date_format; "" => defaultDateFormat
 
 	// Voice playback state: the document being played, its progress (0..1) and
 	// current position in seconds. playingVoiceID == 0 means nothing is playing.

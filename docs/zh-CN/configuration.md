@@ -40,6 +40,7 @@
 ui:
   history_limit: 50 # messages fetched per chat on open
   confirm_quit: false # ask before q/ctrl+c/ctrl+q closes tele
+  date_format: "15:04" # the time on a message, as a Go time layout
   # theme: # omit for the built-in tele-dark / tele-light
   #   dark: my-dark # ~/.config/tele/themes/my-dark.yml
   #   light: my-light
@@ -204,6 +205,36 @@ Telegram 限制客户端调用它的频率，对调用过于频繁的客户端�
 - 当你正在等的操作遇到两秒或更长的等待时，状态栏会显示 "Telegram asks to wait" 并倒计时。不超过 45 秒的等待会直接等完；更长的等待会被报告，正在发送的消息会留在队列中，等待结束后发出。
 
 Telegram 不公开它的限制，所以上述额度只是估计。如果 `tele` 经常让你等待，或者在你没有做任何特别的事时 Telegram 也要求它等待，请[提交 issue](https://github.com/sorokin-vladimir/tele/issues) 并附上 `tele.log`。
+
+<a id="message-times"></a>
+## 消息时间
+
+`ui.date_format` 决定消息上的时间如何书写：在气泡中，以及在贴纸或圆形视频下方。
+消息搜索窗口和图片查看器保留各自的格式。
+
+它是一个 Go 时间布局。
+布局的写法是展示一个固定时刻 Mon Jan 2 15:04:05 2006 会是什么样子，其中每一部分代表时间的相应部分。
+对于一条在 11 月 18 日 14:05:07 发送的消息：
+
+| 布局 | 显示 |
+| --- | --- |
+| `15:04` (默认) | `14:05` |
+| `15:04:05` | `14:05:07` |
+| `3:04 PM` | `2:05 PM` |
+| `3:04pm` | `2:05pm` |
+| `02.01 15:04` | `18.11 14:05` |
+| `01/02 15:04` | `11/18 14:05` |
+| `Jan 2 15:04` | `Nov 18 14:05` |
+| `2 Jan 15:04` | `18 Nov 14:05` |
+| `Mon 15:04` | `Wed 14:05` |
+
+布局可以包含的所有部分都列在 [Go 文档](https://pkg.go.dev/time#pkg-constants)中。
+
+不含任何时间部分的布局（例如 `hello`）会在每条消息上写出相同的文字。
+`tele` 会拒绝它并给出警告，改用 `15:04`。
+
+更长的布局会加宽气泡的底部边框以容纳时间；当面板太窄时，时间会被截断，而不会溢出。
+更改在下一次绘制时生效：已经显示在屏幕上的内容保留绘制时的时间。
 
 <a id="notifications"></a>
 ## 通知

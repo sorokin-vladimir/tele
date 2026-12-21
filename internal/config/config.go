@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/viper"
 
@@ -220,7 +221,31 @@ func Load(path, defaultStateDir string) (*Config, error) {
 	cfg.resolveState(defaultStateDir)
 	cfg.ThemesDir = filepath.Join(filepath.Dir(path), themesDirName)
 	cfg.resolveTheme()
+	cfg.resolveDateFormat()
 	return &cfg, nil
+}
+
+// DefaultDateFormat is the layout a message's time is drawn with when
+// ui.date_format names none, or names one that shows no time.
+const DefaultDateFormat = "15:04"
+
+// resolveDateFormat refuses a ui.date_format that holds no time element. Go
+// reads a layout by its parts of Mon Jan 2 15:04:05 2006, and a layout with
+// none of them formats every moment back to itself: "hello" would be stamped
+// on every message. Formatting a date and finding the layout unchanged is how
+// such a layout is told apart. The date differs from the reference moment in
+// every part, so any one element in the layout changes the result.
+func (c *Config) resolveDateFormat() {
+	layout := c.UI.DateFormat
+	if layout == "" {
+		c.UI.DateFormat = DefaultDateFormat
+		return
+	}
+	probe := time.Date(2023, time.November, 18, 14, 7, 9, 0, time.UTC)
+	if probe.Format(layout) == layout {
+		c.warn(settings.Client, "ui.date_format %q shows no part of a time; using %s instead", layout, DefaultDateFormat)
+		c.UI.DateFormat = DefaultDateFormat
+	}
 }
 
 // readConfig reads the file at path into v while no edit is replacing it.

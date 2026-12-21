@@ -98,7 +98,7 @@ func TestStore_SetRefusesAReadOnlySettingAndSaysWhereItLives(t *testing.T) {
 func TestStore_SetRefusesAKeyThatIsNotASetting(t *testing.T) {
 	s, _ := storeAt(t, "")
 
-	assert.Error(t, s.Set("ui.date_format", "15:04"), "excluded, not declared: #238")
+	assert.Error(t, s.Set("keybindings", "x"), "excluded, not declared: #241")
 	assert.Error(t, s.Set("ui.nonsense", 1))
 }
 

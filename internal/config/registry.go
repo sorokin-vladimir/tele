@@ -155,6 +155,15 @@ var registry = []settings.Entry{
 		Applies: settings.Immediate,
 	},
 	{
+		Key:     "ui.date_format",
+		Process: settings.Client,
+		Group:   "ui",
+		Label:   "Message time format",
+		Help:    "How the time on a message is written, as a Go time layout: 15:04 shows 14:05, 3:04 PM shows 2:05 PM, 02.01 15:04 shows 18.11 14:05. A layout with no time in it is refused and 15:04 is used. Messages already drawn keep the old format; the new one applies to the next draw.",
+		Widget:  settings.Text,
+		Applies: settings.NextUse,
+	},
+	{
 		// Last of the ui keys, where every template tele has ever written puts
 		// it, so the overlay and the file read in the same order.
 		Key:     "ui.theme",
@@ -335,11 +344,6 @@ type excluded struct {
 }
 
 var exclusions = []excluded{
-	{
-		Key: "ui.date_format",
-		Reason: "Read by nothing: the key is parsed into Config and dropped, and message timestamps use a hardcoded layout. " +
-			"Declaring it would put a knob on screen that turns nothing. Implemented by #238, and this exclusion goes when it is.",
-	},
 	{
 		Key: "keybindings",
 		Reason: "Open by construction - the entries are whatever the user wrote - so there is no fixed list to declare. " +

@@ -420,6 +420,7 @@ func (m RootModel) applyConfig(cfg *config.Config) RootModel {
 	// it is the host's setting, and arrives with the account (#208).
 	m.kittyCap = cfg.Photos.KittyPlacementCap
 	m.chat.SetMaxMediaPx(cfg.Photos.MaxLongSidePx)
+	m.chat.SetDateFormat(cfg.UI.DateFormat)
 
 	return m
 }

@@ -46,6 +46,7 @@ What either finds wrong is said in the same notice, and one that will not take i
 ui:
   history_limit: 50 # messages fetched per chat on open
   confirm_quit: false # ask before q/ctrl+c/ctrl+q closes tele
+  date_format: "15:04" # the time on a message, as a Go time layout
   # theme: # omit for the built-in tele-dark / tele-light
   #   dark: my-dark # ~/.config/tele/themes/my-dark.yml
   #   light: my-light
@@ -246,6 +247,35 @@ Telegram limits how often a client may call it, and answers one that calls too o
 
 Telegram does not publish its limits, so the budget above is a guess.
 If `tele` often has you waiting, or Telegram asks it to wait while you are doing nothing unusual, please [open an issue](https://github.com/sorokin-vladimir/tele/issues) with `tele.log` attached.
+
+## Message times
+
+`ui.date_format` is how the time on a message is written: in a bubble, and under a sticker or a round video.
+The message search window and the photo viewer keep their own formats.
+
+It is a Go time layout.
+A layout is written by showing how one fixed moment would look, Mon Jan 2 15:04:05 2006, and each part of it stands for that part of the time.
+For a message sent on 18 November at 14:05:07:
+
+| Layout | Shows |
+| --- | --- |
+| `15:04` (default) | `14:05` |
+| `15:04:05` | `14:05:07` |
+| `3:04 PM` | `2:05 PM` |
+| `3:04pm` | `2:05pm` |
+| `02.01 15:04` | `18.11 14:05` |
+| `01/02 15:04` | `11/18 14:05` |
+| `Jan 2 15:04` | `Nov 18 14:05` |
+| `2 Jan 15:04` | `18 Nov 14:05` |
+| `Mon 15:04` | `Wed 14:05` |
+
+Every part a layout can hold is listed in the [Go documentation](https://pkg.go.dev/time#pkg-constants).
+
+A layout with no part of a time in it, such as `hello`, would write the same text on every message.
+`tele` refuses it with a warning and uses `15:04`.
+
+A longer layout widens a bubble's bottom border to fit; where the pane is too narrow, the time is cut short rather than spilling out.
+A change applies to the next draw: what is already on screen keeps the time it was drawn with.
 
 ## Notifications
 

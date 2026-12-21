@@ -109,8 +109,13 @@ func TestSetting_LooksUpByKey(t *testing.T) {
 	assert.Equal(t, settings.Bytes, e.Widget)
 	assert.Equal(t, settings.Startup, e.Applies, "the cache takes its bound when it is opened")
 
-	_, ok = config.Setting("ui.date_format")
-	assert.False(t, ok, "excluded, not declared: #238")
+	e, ok = config.Setting("ui.date_format")
+	require.True(t, ok, "declared by #238")
+	assert.Equal(t, settings.Client, e.Process, "each window draws its own times")
+	assert.Equal(t, settings.NextUse, e.Applies, "a drawn bubble keeps the time it was drawn with")
+
+	_, ok = config.Setting("keybindings")
+	assert.False(t, ok, "excluded, not declared: #241")
 }
 
 func TestSettings_AreReturnedAsACopy(t *testing.T) {
@@ -132,6 +137,7 @@ func TestLoad_AWarningIsThatOfTheProcessWhoseSettingItIsAbout(t *testing.T) {
 		{"a repaired client setting", "ui:\n  toasts:\n    error_zone: bottom-middle\n", settings.Client},
 		{"a repaired host setting", "ui:\n  history_limit: 0\n", settings.Host},
 		{"a theme that names no slot", "ui:\n  theme:\n    middle: nord\n", settings.Client},
+		{"a date format with no time in it", "ui:\n  date_format: hello\n", settings.Client},
 		{"a proxy key its type does not use", "proxy:\n  type: direct\n  server: example.org\n", settings.Host},
 		{"the moved notification preview", "ui:\n  notification_preview: false\n", settings.Host},
 		{"the deprecated session file", "", settings.Host},

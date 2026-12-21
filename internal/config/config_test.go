@@ -40,10 +40,7 @@ func TestLoad_Defaults(t *testing.T) {
 	cfg, err := config.Load(f, t.TempDir())
 	require.NoError(t, err)
 	assert.Equal(t, 50, cfg.UI.HistoryLimit)
-	// ui.date_format has no default on purpose: nothing reads it, so a default
-	// would be a promise the app does not keep. #238 implements it and gives it
-	// one back.
-	assert.Empty(t, cfg.UI.DateFormat)
+	assert.Equal(t, "15:04", cfg.UI.DateFormat, "the time tele has always drawn")
 	assert.Equal(t, config.ThemeSlots{}, cfg.UI.ThemeSlots, "no ui.theme leaves both slots built-in")
 	assert.Empty(t, cfg.Warnings)
 }
@@ -96,6 +93,33 @@ func TestTheme_WrongTypeWarns(t *testing.T) {
 
 	assert.Equal(t, config.ThemeSlots{}, cfg.UI.ThemeSlots)
 	require.Len(t, cfg.Warnings, 1)
+}
+
+func TestDateFormat_ALayoutWithATimeIsKept(t *testing.T) {
+	for _, layout := range []string{"15:04", "15:04:05", "3:04 PM", "02.01 15:04", "Jan 2 15:04", "Mon 15:04", "02.01"} {
+		t.Run(layout, func(t *testing.T) {
+			cfg := loadWithUI(t, "  date_format: \""+layout+"\"\n")
+
+			assert.Equal(t, layout, cfg.UI.DateFormat)
+			assert.Empty(t, cfg.Warnings)
+		})
+	}
+}
+
+// A layout with no element of a time in it formats every moment back to
+// itself, so it would stamp the same text on every message.
+func TestDateFormat_ALayoutWithNoTimeIsRefused(t *testing.T) {
+	for _, layout := range []string{"hello", "time", "--"} {
+		t.Run(layout, func(t *testing.T) {
+			cfg := loadWithUI(t, "  date_format: \""+layout+"\"\n")
+
+			assert.Equal(t, config.DefaultDateFormat, cfg.UI.DateFormat)
+			require.Len(t, cfg.Warnings, 1)
+			assert.Contains(t, cfg.Warnings[0].Text, "ui.date_format")
+			assert.Contains(t, cfg.Warnings[0].Text, layout)
+			assert.Empty(t, cfg.Warnings[0].ID, "a refused layout is still wrong next launch")
+		})
+	}
 }
 
 // loadWithUI loads a minimal config with the given ui: section body.

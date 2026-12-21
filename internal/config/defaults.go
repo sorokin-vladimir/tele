@@ -10,10 +10,6 @@ import (
 // what an illegal value in the file is repaired to. One map rather than a run of
 // SetDefault calls, because repair needs to read a default back after the file
 // has been loaded over it.
-//
-// ui.date_format is deliberately absent: nothing reads it, so a default for it
-// would be a promise the app does not keep. See #238 and the registry
-// exclusions.
 func defaultValues() map[string]any {
 	return map[string]any{
 		// auto is the file saying nothing about the route, which is not the
@@ -26,6 +22,7 @@ func defaultValues() map[string]any {
 		"proxy.port":                 0,
 		"ui.history_limit":           50,
 		"ui.confirm_quit":            false,
+		"ui.date_format":             "15:04",
 		"ui.notifications.desktop":   true,
 		"ui.notifications.toast":     true,
 		"ui.notifications.preview":   true,

@@ -186,6 +186,29 @@ func (ml *MessageList) SetMaxMediaPx(px int) {
 // checked to have reached the list, rather than only to have reached the config.
 func (ml *MessageList) MaxMediaPx() int { return ml.maxMediaPx }
 
+// defaultDateFormat is the layout a message's time is drawn with until
+// SetDateFormat names another: what tele has always drawn.
+const defaultDateFormat = "15:04"
+
+// SetDateFormat sets the Go time layout for the time on a message
+// (ui.date_format). The empty layout means defaultDateFormat. A bubble already
+// drawn keeps the time it was drawn with; the next draw uses the new layout.
+func (ml *MessageList) SetDateFormat(layout string) {
+	if layout != ml.dateFormat {
+		ml.invalidateHeights() // a wider time can widen the bubble around it
+	}
+	ml.dateFormat = layout
+}
+
+// DateFormat is the layout in force, so that a reload can be checked to have
+// reached the list rather than only the config.
+func (ml *MessageList) DateFormat() string {
+	if ml.dateFormat == "" {
+		return defaultDateFormat
+	}
+	return ml.dateFormat
+}
+
 // PhotoBox exposes the capped photo cell box to callers (Kitty transmit,
 // retransmit sizing) so they match the rendered grid.
 func (ml *MessageList) PhotoBox(imgW, imgH int) (int, int) {

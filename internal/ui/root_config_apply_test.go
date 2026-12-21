@@ -87,6 +87,11 @@ func TestTakesHold_photos_kitty_placement_cap(t *testing.T) {
 		func(m RootModel) any { return m.kittyCap }, 33)
 }
 
+func TestTakesHold_ui_date_format(t *testing.T) {
+	takesHoldOnReload(t, "ui.date_format", "02.01 15:04",
+		func(m RootModel) any { return m.chat.DateFormat() }, "02.01 15:04")
+}
+
 func TestTakesHold_photos_max_long_side_px(t *testing.T) {
 	takesHoldOnReload(t, "photos.max_long_side_px", 1234,
 		func(m RootModel) any { return m.chat.MaxMediaPx() }, 1234)

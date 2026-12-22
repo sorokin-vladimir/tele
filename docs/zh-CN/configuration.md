@@ -55,7 +55,7 @@ ui:
     max_visible: 3 # per corner; the rest are counted, not drawn
 
 photos:
-  mode: auto # auto | kitty | blocks - inline image renderer
+  mode: auto # auto | kitty | sixel | blocks - image renderer
   eager_full_quality: true # download full resolution in the background on chat open
   kitty_placement_cap: 16 # max inline images kept on the terminal at once
   max_long_side_px: 800 # cap a rendered image's long side; height also ≤ 2/3 pane
@@ -220,6 +220,8 @@ Telegram 不公开它的限制，所以上述额度只是估计。如果 `tele` 
 ## 图片
 
 `photos.mode` 选择绘制方式。`auto` 在已知能通过 Unicode 占位符放置图片的终端（kitty、Ghostty 和 3.7.0 起的 iTerm2）中使用 Kitty 图形协议，其他地方则绘制 ANSI 字符块画，包括不转发该协议的 tmux 和 screen。`kitty` 和 `blocks` 为启发式规则不认识的终端强制指定一种方式：在忽略占位符的终端上强制使用 `kitty`，图片位置会是一片空白，而不是字符块画。该值只在启动时读取一次。
+
+在 foot 中，照片查看器自动使用 Sixel，聊天预览仍使用字符块。在其他支持 Sixel 的终端中，设置 `photos.mode: sixel` 并重启 tele。
 
 `kitty_placement_cap` 限制终端上同时存在的 Kitty 图片数量。只传输屏幕上的图片（加上几张刚滚过去的）；更早的会被清除。一次传输整个图片很多的聊天，可能超出终端的图片上限并导致图片错乱（缩小或错位）。如果仍然看到这种情况，请调低这个上限。
 

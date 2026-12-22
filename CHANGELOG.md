@@ -11,6 +11,10 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Added
+
+- Show photos with Sixel in the photo viewer on foot (#439)
+
 ## [2.1.10] - 2026-12-19
 
 ### Added

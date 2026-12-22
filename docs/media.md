@@ -5,6 +5,9 @@ Settings for all of it live under `photos:` in [configuration.md](configuration.
 
 ## Photos
 
+In foot, the photo viewer uses Sixel automatically while chat previews stay in block art.
+On other Sixel terminals, set `photos.mode: sixel` and restart tele.
+
 Rendered inline in high quality via the Kitty graphics protocol in kitty, Ghostty and iTerm2 3.7.0 or newer, with an ANSI block-art fallback everywhere else.
 tmux and screen do not pass the protocol through, so images are block art inside them.
 

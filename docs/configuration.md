@@ -61,7 +61,7 @@ ui:
     max_visible: 3 # per corner; the rest are counted, not drawn
 
 photos:
-  mode: auto # auto | kitty | blocks - inline image renderer
+  mode: auto # auto | kitty | sixel | blocks - image renderer
   eager_full_quality: true # download full resolution in the background on chat open
   kitty_placement_cap: 16 # max inline images kept on the terminal at once
   max_long_side_px: 800 # cap a rendered image's long side; height also ≤ 2/3 pane
@@ -271,6 +271,9 @@ The bottom-left corner is not offered: it is kept for the key-press overlay.
 `auto` uses the Kitty graphics protocol in the terminals known to place images through Unicode placeholders (kitty, Ghostty, and iTerm2 from 3.7.0) and draws ANSI block art everywhere else, including inside tmux and screen, which do not pass the protocol through.
 `kitty` and `blocks` force one renderer for a terminal the heuristic does not know: forcing `kitty` on one that ignores placeholder cells leaves a photo as blank space rather than block art.
 The value is read once at startup.
+
+In foot, the photo viewer uses Sixel automatically while chat previews stay in block art.
+On other Sixel terminals, set `photos.mode: sixel` and restart tele.
 
 `kitty_placement_cap` bounds how many Kitty image placements are live on the terminal simultaneously.
 Only on-screen images (plus a few recently scrolled-past) are transmitted; older ones are evicted.

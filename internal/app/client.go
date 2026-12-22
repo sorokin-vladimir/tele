@@ -104,9 +104,13 @@ func NewClient(c ClientConfig) *Client {
 		c.Log.Warn("no scratch directory for the client", zap.Error(err))
 		tmpDir = ""
 	}
+	mode := media.DetectMode(c.Store.Current().Photos.Mode, os.Getenv)
+	if mode == media.ModeSixel && (!term.IsTerminal(os.Stdout.Fd()) || os.Getenv("TERM") == "dumb") {
+		mode = media.ModeBlocks
+	}
 	return &Client{
 		c:         c,
-		imageMode: media.DetectMode(c.Store.Current().Photos.Mode, os.Getenv),
+		imageMode: mode,
 		tmpDir:    tmpDir,
 	}
 }

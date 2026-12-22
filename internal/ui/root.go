@@ -184,6 +184,7 @@ type RootModel struct {
 	gifGen         int   // bumped on every (re)start/stop to invalidate stale ticks
 	gifSpinnerIdx  int   // loading-spinner glyph index for a GIF being fetched
 	imageMode      media.Mode
+	sixel          *modalPaint
 	kittyStore     *media.KittyStore
 	lastPhotoCols  int
 	lastPaneHeight int
@@ -561,9 +562,13 @@ func (m RootModel) SettleToastsForTest() {
 }
 
 func (m RootModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	before := m.photoViewer
 	next, cmd := m.updateInner(msg)
 	rm := next.(RootModel)
 	rm.syncVisual()
+	if rm.imageMode == media.ModeSixel {
+		cmd = tea.Batch(cmd, rm.updateSixel(before, msg))
+	}
 	// Reconcile Kitty placements after every event: the visible set may have
 	// changed (scroll, chat switch, new message, image load, resize), and only
 	// on-screen images should hold a placement (issue: burst transmit corrupts

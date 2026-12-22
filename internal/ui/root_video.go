@@ -90,7 +90,10 @@ func (m RootModel) modalImageBox(imgW, imgH, reservedRows int) (int, int) {
 	if imgW <= 0 || imgH <= 0 {
 		return 0, 0
 	}
-	aspect := media.CellAspect()
+	return m.modalBoxAtAspect(imgW, imgH, reservedRows, media.CellAspect())
+}
+
+func (m RootModel) modalBoxAtAspect(imgW, imgH, reservedRows int, aspect float64) (int, int) {
 	maxCols := m.width*9/10 - 2 // leave room for the side borders
 	if maxCols < 1 {
 		maxCols = 1

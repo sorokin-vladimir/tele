@@ -50,6 +50,14 @@ func RenderBlockArt(img image.Image, cols int) []string {
 	// Block-art packs 2 image rows per terminal row (▄). Resize to the shared box
 	// height so the footprint matches PhotoRows / Kitty on any cell aspect.
 	rows := PhotoRows(srcW, srcH, cols, CellAspect())
+	return RenderBlockArtBox(img, cols, rows)
+}
+
+// RenderBlockArtBox fits the fallback to the exact viewer dimensions.
+func RenderBlockArtBox(img image.Image, cols, rows int) []string {
+	if cols <= 0 || rows <= 0 {
+		return nil
+	}
 	scaled := resize.Resize(uint(cols), uint(rows*2), img, resize.Bilinear)
 	sb := scaled.Bounds()
 	width := sb.Dx()

@@ -66,7 +66,7 @@ ui:
     max_visible: 3 # per corner; the rest are counted, not drawn
 
 photos:
-  mode: auto # auto | kitty | blocks - inline image renderer
+  mode: auto # auto | kitty | sixel | blocks - image renderer
   eager_full_quality: true # download full resolution in the background on chat open
   kitty_placement_cap: 16 # max inline images kept on the terminal at once
   max_long_side_px: 800 # cap a rendered image's long side; height also ≤ 2/3 pane
@@ -287,6 +287,9 @@ Telegram не публикует свои ограничения, поэтому
 `auto` использует протокол графики Kitty в терминалах, о которых известно, что они размещают изображения через символы-заполнители Unicode (kitty, Ghostty и iTerm2 начиная с 3.7.0), а везде остальном рисует блочную ANSI-графику, в том числе внутри tmux и screen, которые протокол не пропускают.
 `kitty` и `blocks` принудительно выбирают один способ для терминала, который эвристика не знает: если принудительно включить `kitty` в терминале, который игнорирует символы-заполнители, на месте фото останется пустое место, а не блочная графика.
 Значение читается один раз при запуске.
+
+В foot просмотрщик фотографий автоматически использует Sixel, а в чате остаётся блочная графика.
+В других терминалах с поддержкой Sixel задайте `photos.mode: sixel` и перезапустите tele.
 
 `kitty_placement_cap` ограничивает, сколько изображений Kitty одновременно размещено в терминале.
 Передаются только изображения на экране (и несколько недавно прокрученных); более старые вытесняются.

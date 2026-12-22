@@ -260,6 +260,8 @@ func (m RootModel) photoViewerView(base string) string {
 			line += theme.PadTo(lipgloss.Width(line), cols)
 			content[rows/2] = line
 		}
+	case m.imageMode == media.ModeSixel:
+		content = media.RenderBlockArtBox(pv.img, cols, rows)
 	case m.imageMode == media.ModeKitty:
 		id := m.kittyStore.IDFor(photoPlayerKey)
 		content = media.PlaceholderLines(id, cols, rows)
@@ -271,13 +273,10 @@ func (m RootModel) photoViewerView(base string) string {
 	box := modalBoxLines(content, cols, pv.title, photoFooterHints(len(pv.album) > 1), pv.timeLabel)
 
 	boxW := cols + 2
-	left := (m.width - boxW) / 2
-	if left < 0 {
-		left = 0
-	}
-	top := (m.height - len(box)) / 2
-	if top < 0 {
-		top = 0
-	}
+	top, left := m.photoOrigin(boxW, len(box))
 	return stampBoxOverlay(base, box, top, left, boxW, m.height)
+}
+
+func (m RootModel) photoOrigin(w, h int) (int, int) {
+	return max(0, (m.height-h)/2), max(0, (m.width-w)/2)
 }

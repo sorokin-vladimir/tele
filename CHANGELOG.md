@@ -11,6 +11,13 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Fixed
+
+- An account with archived chats but no folders of its own opens with the
+  panes laid out for its folder bar. Before, the chat list was sized as if the
+  bar were not there, so chat names ran over the panes until the window was
+  resized; unarchiving the last chat did the opposite (#442).
+
 ## [2.1.10] - 2026-12-19
 
 ### Added

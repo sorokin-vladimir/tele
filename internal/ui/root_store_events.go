@@ -44,9 +44,12 @@ func (m RootModel) handleChatListDelta(d *project.ChatListDelta) (RootModel, tea
 		if m.folderBar == nil {
 			break
 		}
+		// The Archive entry counts toward the bar like any folder, so it is set
+		// before setFolders lays the panes out: an account with no folders of
+		// its own has the bar only for its Archive.
+		m.folderBar.SetArchivePresent(d.Folders.ArchivePresent)
 		cmd := m.setFolders(d.Folders.Filters)
 		m.folderBar.SetUnreadCounts(d.Folders.Unread)
-		m.folderBar.SetArchivePresent(d.Folders.ArchivePresent)
 		// The Archive folder was showing and just became empty (the last archived
 		// chat was unarchived): fall back to All Chats so the user is not
 		// stranded on an empty list.

@@ -5,7 +5,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"github.com/sorokin-vladimir/tele/internal/core/project"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/store"
 )
@@ -64,4 +66,47 @@ func TestWindowSize_SetsPaneSizesFromLayout(t *testing.T) {
 	lay := computeLayout(100, 30, rm.chat.ComposerHeight(), false)
 	// The chat list's content height must equal the layout it will be hit-tested against.
 	assert.Equal(t, lay.chatList.Height, rm.chatList.Height())
+}
+
+// foldersRoot is a main screen of 120x40 whose chat list subscription can take
+// folder deltas.
+func foldersRoot(t *testing.T) (*ownerStub, RootModel) {
+	t.Helper()
+	o := newOwnerStub(store.NewMemory())
+	m := newRootInternal(store.NewMemory(), 50).WithOwner(o).WithScreen(ScreenMain)
+	nm, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	return o, nm.(RootModel)
+}
+
+func foldersDelta(m RootModel, archive bool) project.Delta {
+	return project.Delta{Sub: m.chatListSub, ChatList: &project.ChatListDelta{
+		Kind:    project.ChatListFolders,
+		Folders: project.FolderCounts{ArchivePresent: archive},
+	}}
+}
+
+// An account with no folders of its own still gets the folder bar when it has
+// archived chats: the Archive entry is the bar's second folder. The panes are
+// laid out for that bar, not for the screen without it.
+func TestChatListFolders_ArchiveAloneLaysOutTheFolderBar(t *testing.T) {
+	o, m := foldersRoot(t)
+
+	m = step(t, o, m, foldersDelta(m, true))
+
+	require.True(t, m.folderBar.HasFolders(), "Archive puts the bar on screen")
+	lay := computeLayout(120, 40, m.chat.ComposerHeight(), true)
+	assert.Equal(t, lay.chatList.Width, m.chatList.Width())
+}
+
+// The last archived chat unarchived takes the bar away again, and the chat list
+// gets its width back.
+func TestChatListFolders_ArchiveGoneLaysOutWithoutTheFolderBar(t *testing.T) {
+	o, m := foldersRoot(t)
+	m = step(t, o, m, foldersDelta(m, true))
+
+	m = step(t, o, m, foldersDelta(m, false))
+
+	require.False(t, m.folderBar.HasFolders(), "All Chats alone is no bar")
+	lay := computeLayout(120, 40, m.chat.ComposerHeight(), false)
+	assert.Equal(t, lay.chatList.Width, m.chatList.Width())
 }

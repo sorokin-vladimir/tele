@@ -11,6 +11,10 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Changed
+
+- Chat and forum topic lists keep one row visible beyond the cursor until it reaches either end of the list (#356).
+
 ## [2.1.10] - 2026-12-19
 
 ### Added

@@ -564,6 +564,10 @@ func (m RootModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := m.updateInner(msg)
 	rm := next.(RootModel)
 	rm.syncVisual()
+	// A reset or a restored selection can move the viewport just like a
+	// key, click or resize. WindowRequest suppresses unchanged requests.
+	rm.syncChatListWindow()
+	rm.syncTopicListWindow()
 	// Reconcile Kitty placements after every event: the visible set may have
 	// changed (scroll, chat switch, new message, image load, resize), and only
 	// on-screen images should hold a placement (issue: burst transmit corrupts

@@ -44,7 +44,6 @@ type TopicListModel struct {
 	rowList[project.TopicRow]
 	chatID int64
 	title  string
-	width  int
 }
 
 func NewTopicListModel(chatID int64, title string) *TopicListModel {
@@ -74,11 +73,6 @@ func (m *TopicListModel) TopicIndexAtViewportRow(row int) (int, bool) {
 }
 
 func (m *TopicListModel) Context() keys.Context { return keys.ContextChatList }
-
-func (m *TopicListModel) SetSize(width, height int) {
-	m.width = width
-	m.height = height
-}
 
 func (m *TopicListModel) Init() tea.Cmd { return nil }
 

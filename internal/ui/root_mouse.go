@@ -89,14 +89,10 @@ func (m RootModel) handleMouseWheel(mo tea.Mouse) (tea.Model, tea.Cmd) {
 			// A forum's topic list fills the pane (#275).
 			newPane, cmd := m.forum.Update(keys.ActionMsg{Action: action})
 			m.forum = newPane.(*screens.TopicListModel)
-			m.syncTopicListWindow()
 			return m, cmd
 		}
 		newPane, cmd := m.chatList.Update(keys.ActionMsg{Action: action})
 		m.chatList = newPane.(*screens.ChatListModel)
-		// The wheel moves the cursor as surely as a key does, so it has to ask
-		// for the next window just the same.
-		m.syncChatListWindow()
 		return m, cmd
 	case regionMessages:
 		newPane, cmd := m.chat.Update(keys.ActionMsg{Action: action})

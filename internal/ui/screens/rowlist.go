@@ -11,19 +11,20 @@ import (
 // the window moves under it. What a row is and how it is drawn belongs to the
 // list that embeds this one (#275).
 type rowList[R any] struct {
-	rows   []R
-	offset int // index of rows[0] in the whole list
-	total  int // length of the whole list
-	cursor int // index into the whole list, not into rows
+	rows      []R
+	offset    int // index of rows[0] in the whole list
+	viewStart int // first visible row, independent of the window sent by the core
+	total     int // length of the whole list
+	cursor    int // index into the whole list, not into rows
 	// reqOffset/reqLimit are the last window asked for, so a repeated request
 	// for the same window is silent. Zero limit means nothing asked for yet.
 	reqOffset int
 	reqLimit  int
 	// activeID is the open row, held by id rather than index so it survives a
 	// window that no longer contains it.
-	activeID int64
-	height   int
-	focused  bool
+	activeID      int64
+	width, height int
+	focused       bool
 
 	// highlightID is the row currently flashed because something arrived in
 	// it; highlightStep counts down to 0 (none). Tracked by id so the highlight
@@ -62,7 +63,7 @@ func (m *rowList[R]) SetWindow(offset, total int, rows []R) {
 			}
 		}
 	}
-	m.clampCursor()
+	m.SetCursor(m.cursor)
 }
 
 // SetRow replaces one row in place, from a Row delta. The row is found by id: a
@@ -88,38 +89,15 @@ func (m *rowList[R]) rowAt(i int) (R, bool) {
 	return m.rows[j], true
 }
 
-// viewStart is the whole-list index of the first visible row. It is the single
-// definition of the scroll position: View, ScrollInfo, CursorViewportRow and
-// the viewport-row lookups all derive from it, because four copies of this
-// arithmetic is how a click lands on the wrong row.
-func (m *rowList[R]) viewStart() int {
-	if m.height <= 0 {
-		return 0
-	}
-	start := m.cursor - m.height + 1
-	if start < 0 {
-		start = 0
-	}
-	if max := m.total - m.height; start > max {
-		if max < 0 {
-			max = 0
-		}
-		start = max
-	}
-	return start
+func (m *rowList[R]) SetSize(width, height int) {
+	m.width, m.height = width, height
+	m.followCursor()
 }
 
-func (m *rowList[R]) clampCursor() {
-	if m.total == 0 {
-		m.cursor = 0
-		return
-	}
-	if m.cursor < 0 {
-		m.cursor = 0
-	}
-	if m.cursor >= m.total {
-		m.cursor = m.total - 1
-	}
+// The owner request, drawing, scrollbar and mouse hit testing all use the
+// same viewport, even if several moves arrive between frames.
+func (m *rowList[R]) followCursor() {
+	m.viewStart = components.WindowOffset(m.viewStart, m.cursor, m.total, m.height)
 }
 
 // WindowRequest reports the window the model wants for its current scroll
@@ -135,7 +113,7 @@ func (m *rowList[R]) WindowRequest() (offset, limit int, changed bool) {
 	if h <= 0 {
 		h = 1
 	}
-	offset = m.viewStart() - h
+	offset = m.viewStart - h
 	if offset < 0 {
 		offset = 0
 	}
@@ -209,7 +187,7 @@ func (m *rowList[R]) SetActiveByID(id int64) {
 func (m *rowList[R]) SetCursorByID(id int64) {
 	for i, r := range m.rows {
 		if m.idOf(r) == id {
-			m.cursor = m.offset + i
+			m.SetCursor(m.offset + i)
 			return
 		}
 	}
@@ -228,7 +206,7 @@ func (m *rowList[R]) ScrollInfo() components.ScrollInfo {
 	if m.height <= 0 {
 		return components.ScrollInfo{Total: m.total, Visible: m.total, Offset: 0}
 	}
-	return components.ScrollInfo{Total: m.total, Visible: m.height, Offset: m.viewStart()}
+	return components.ScrollInfo{Total: m.total, Visible: m.height, Offset: m.viewStart}
 }
 
 // CursorViewportRow returns the cursor's row index within the visible viewport.
@@ -236,17 +214,13 @@ func (m *rowList[R]) CursorViewportRow() int {
 	if m.height <= 0 {
 		return m.cursor
 	}
-	return m.cursor - m.viewStart()
+	return m.cursor - m.viewStart
 }
 
-// SetCursor moves the selection cursor to a whole-list index, clamped. It is a
-// no-op when the list is empty.
+// SetCursor moves the selection to a whole-list index, clamped to the list.
 func (m *rowList[R]) SetCursor(i int) {
-	if m.total == 0 {
-		return
-	}
-	m.cursor = i
-	m.clampCursor()
+	m.cursor = max(0, min(i, m.total-1))
+	m.followCursor()
 }
 
 // rowAtViewportRow maps a content row (0-based, within the visible viewport) to
@@ -264,7 +238,7 @@ func (m *rowList[R]) rowAtViewportRow(row int) (R, bool) {
 	if row >= visible {
 		return zero, false
 	}
-	return m.rowAt(m.viewStart() + row)
+	return m.rowAt(m.viewStart + row)
 }
 
 // indexAtViewportRow maps a viewport row to a whole-list index, for callers
@@ -280,7 +254,7 @@ func (m *rowList[R]) indexAtViewportRow(row int) (int, bool) {
 	if row >= visible {
 		return 0, false
 	}
-	idx := m.viewStart() + row
+	idx := m.viewStart + row
 	if idx >= m.total {
 		return 0, false
 	}
@@ -292,25 +266,17 @@ func (m *rowList[R]) indexAtViewportRow(row int) (int, bool) {
 func (m *rowList[R]) move(action keys.Action) bool {
 	switch action {
 	case keys.ActionDown:
-		if m.cursor < m.total-1 {
-			m.cursor++
-		}
+		m.SetCursor(m.cursor + 1)
 	case keys.ActionUp:
-		if m.cursor > 0 {
-			m.cursor--
-		}
+		m.SetCursor(m.cursor - 1)
 	case keys.ActionGoTop:
-		m.cursor = 0
+		m.SetCursor(0)
 	case keys.ActionGoBottom:
-		if m.total > 0 {
-			m.cursor = m.total - 1
-		}
+		m.SetCursor(m.total - 1)
 	case keys.ActionScrollHalfDown:
-		m.cursor += m.halfStep()
-		m.clampCursor()
+		m.SetCursor(m.cursor + m.halfStep())
 	case keys.ActionScrollHalfUp:
-		m.cursor -= m.halfStep()
-		m.clampCursor()
+		m.SetCursor(m.cursor - m.halfStep())
 	default:
 		return false
 	}
@@ -331,7 +297,7 @@ func (m *rowList[R]) visibleRange() (start, end int) {
 	if visible <= 0 {
 		visible = m.total
 	}
-	start = m.viewStart()
+	start = m.viewStart
 	end = min(start+visible, m.total)
 	return start, end
 }

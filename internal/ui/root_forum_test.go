@@ -61,6 +61,26 @@ func TestForum_OpeningAForumShowsItsTopics(t *testing.T) {
 	assert.Equal(t, 30, row.ID, "the cursor starts on the first topic with unread")
 }
 
+func TestForum_FocusNextOpensForumThenSelectedTopic(t *testing.T) {
+	o, m := forumRoot(t)
+	m.chatList.SetWindow(0, 1, []project.ChatRow{{ID: testForum, Title: "Dev", IsForum: true}})
+	key := tea.KeyPressMsg{Code: 'l', Text: "l"}
+
+	next, cmd := m.Update(key)
+	require.NotNil(t, cmd)
+	m = step(t, o, next.(RootModel), cmd())
+	require.NotNil(t, m.forum)
+	assert.Equal(t, FocusChatList, m.CurrentFocus())
+	assert.Zero(t, m.currentChatID)
+
+	next, cmd = m.Update(key)
+	require.NotNil(t, cmd)
+	m = step(t, o, next.(RootModel), cmd())
+	assert.Equal(t, FocusChat, m.CurrentFocus())
+	assert.Equal(t, int64(testForum), m.currentChatID)
+	assert.Equal(t, 30, m.currentTopicID)
+}
+
 func TestForum_OpeningATopicOpensItsHistory(t *testing.T) {
 	o, m := forumRoot(t)
 	m = enterForum(t, o, m)

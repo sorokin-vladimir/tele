@@ -6,7 +6,8 @@
 | ------------------------- | --------------- |
 | `0`                       | Focus folders   |
 | `1` / `h` / `←`           | Focus chat list |
-| `2` / `l` / `→`           | Focus chat      |
+| `2`                       | Focus chat      |
+| `l` / `→`                 | Focus the next pane |
 | `q` / `Ctrl+Q` / `Ctrl+C` | Quit            |
 | `?`                       | Keyboard shortcuts |
 | `,`                       | Settings        |
@@ -31,6 +32,9 @@ A quit you rebind works there only if it uses `ctrl` or `alt`.
 | `Enter`             | Open chat, or a forum's topic list |
 | `/`                 | Search chats               |
 | `P`                 | Profile of the person (private chats only) |
+
+With no chat open, `l` and `→` work like `Enter` and open the selected chat, forum, or topic.
+With a chat open, both keys focus that chat even if the cursor is on another row.
 
 ## Forum topics
 

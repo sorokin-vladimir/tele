@@ -1169,13 +1169,52 @@ func TestRoot_h_CyclesFocusLeft(t *testing.T) {
 	assert.Equal(t, ui.FocusChatList, root.CurrentFocus())
 }
 
-func TestRoot_l_CyclesFocusRight(t *testing.T) {
-	m := ui.NewRootModel(false)
-	m = m.WithScreen(ui.ScreenMain)
-	assert.Equal(t, ui.FocusChatList, m.CurrentFocus())
-	newM, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
-	root := newM.(ui.RootModel)
-	assert.Equal(t, ui.FocusChat, root.CurrentFocus())
+func TestRoot_FocusNext_OpensSelectedChat(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		key  tea.KeyPressMsg
+	}{
+		{"l", tea.KeyPressMsg{Code: 'l', Text: "l"}},
+		{"right", tea.KeyPressMsg{Code: tea.KeyRight}},
+		{"rebound", tea.KeyPressMsg{Code: 'F', Text: "F"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := store.NewMemory()
+			st.SetChat(domain.Chat{ID: 1, Title: "Alice"})
+			st.SetChat(domain.Chat{ID: 2, Title: "Bob"})
+			m := toMain(t, newRoot(st, 50, false))
+			if tc.name == "rebound" {
+				km, warns := keys.MergeOverrides(keys.DefaultKeyMap(), map[string]map[string][]string{
+					"global": {"focus_next": {"F"}},
+				})
+				require.Empty(t, warns)
+				m = m.WithKeyMap(km)
+			}
+			first, ok := m.ChatList().CursorChat()
+			require.True(t, ok)
+			next, _ := m.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
+			m = next.(ui.RootModel)
+			row, ok := m.ChatList().CursorChat()
+			require.True(t, ok)
+			require.NotEqual(t, first.ID, row.ID)
+			require.Zero(t, m.CurrentChatID())
+
+			next, cmd := m.Update(tc.key)
+			require.NotNil(t, cmd)
+			next, _ = next.Update(cmd())
+			root := next.(ui.RootModel)
+			assert.Equal(t, row.ID, root.CurrentChatID())
+			assert.Equal(t, ui.FocusChat, root.CurrentFocus())
+		})
+	}
+}
+
+func TestRoot_FocusNext_EmptyListKeepsFocus(t *testing.T) {
+	m := toMain(t, newRoot(store.NewMemory(), 50, false))
+	next, _ := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
+	root := next.(ui.RootModel)
+	assert.Equal(t, ui.FocusChatList, root.CurrentFocus())
+	assert.Zero(t, root.CurrentChatID())
 }
 
 func TestRoot_FolderSelectedMsg_FiltersChatList(t *testing.T) {
@@ -1235,23 +1274,26 @@ func TestRoot_0_FocusesFolders(t *testing.T) {
 	assert.Equal(t, ui.FocusFolders, root2.CurrentFocus())
 }
 
-func TestRoot_FocusNext_DoesNotAutoOpenChat(t *testing.T) {
-	st := store.NewMemory()
-	st.SetChat(domain.Chat{ID: 1, Title: "Alice"})
-	st.SetChat(domain.Chat{ID: 2, Title: "Bob"})
-	m := newRoot(st, 50, false)
-	m = m.WithScreen(ui.ScreenMain)
-	newM, _ := m.Update(screens.TransitionToMainMsg{})
-	m = newM.(ui.RootModel)
+func TestRoot_FocusNext_KeepsOpenChatWhileEnterSwitches(t *testing.T) {
+	m, _ := newRootWithOpenChat(t)
+	next, _ := m.Update(tea.KeyPressMsg{Code: 'h', Text: "h"})
+	m = next.(ui.RootModel)
 	require.Equal(t, ui.FocusChatList, m.CurrentFocus())
+	setChatListWindow(m.ChatList(), []domain.Chat{{ID: 2, Title: "Bob"}})
 
-	newM, _ = m.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
-	m = newM.(ui.RootModel)
-	newM, cmd := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
-	m = newM.(ui.RootModel)
-
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'l', Text: "l"})
+	m = next.(ui.RootModel)
 	assert.Equal(t, ui.FocusChat, m.CurrentFocus())
-	assert.Nil(t, cmd, "switching focus must not open a chat")
+	assert.Equal(t, int64(1), m.CurrentChatID())
+	assert.Nil(t, cmd, "switching focus must not open another chat")
+
+	next, _ = m.Update(tea.KeyPressMsg{Code: 'h', Text: "h"})
+	next, cmd = next.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	require.NotNil(t, cmd)
+	next, _ = next.Update(cmd())
+	m = next.(ui.RootModel)
+	assert.Equal(t, int64(2), m.CurrentChatID())
+	assert.Equal(t, ui.FocusChat, m.CurrentFocus())
 }
 
 func TestRoot_FolderSelectedMsg_FocusesChatList(t *testing.T) {

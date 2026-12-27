@@ -48,10 +48,11 @@ func (m RootModel) hitTest(x, y int) (region, int, int) {
 // mouseBlocked reports whether mouse events should be ignored: on the login
 // screen and while any overlay/modal owns input. Overlay-menu clicks are Phase B.
 func (m RootModel) mouseBlocked() bool {
-	if m.screen == ScreenLogin {
+	if m.screen == ScreenLogin || m.noticeActive() {
 		return true
 	}
-	return m.searchModel != nil || m.messageSearch != nil || m.filePicker != nil || m.contextMenu != nil ||
+	return m.help != nil || m.settings != nil || m.profile != nil || m.logOut != nil || m.confirmQuit != nil ||
+		m.searchModel != nil || m.messageSearch != nil || m.filePicker != nil || m.contextMenu != nil ||
 		m.chatMenu != nil || m.reactionPicker != nil || m.photoViewer != nil ||
 		m.videoPlayer != nil || m.openPicker != nil || m.mentionPopup != nil
 }
@@ -114,8 +115,8 @@ func (m RootModel) handleMouseWheel(mo tea.Mouse) (tea.Model, tea.Cmd) {
 }
 
 // handleMouseClick handles a left-button press: it moves keyboard focus into the
-// clicked pane (focus-follows-click), opens the clicked chat, focuses/blurs the
-// composer, and otherwise selects the pane. Non-left buttons are ignored.
+// clicked pane, opens a clicked folder or chat, and focuses or blurs the
+// composer. Non-left buttons are ignored.
 func (m RootModel) handleMouseClick(mo tea.Mouse) (tea.Model, tea.Cmd) {
 	if mo.Button != tea.MouseLeft {
 		return m, nil
@@ -178,7 +179,8 @@ func (m RootModel) handleMouseClick(mo tea.Mouse) (tea.Model, tea.Cmd) {
 
 	case regionFolders:
 		res, fcmd := m.focusPane(FocusFolders)
-		return res, tea.Batch(blurCmd, fcmd)
+		m = res.(RootModel)
+		return m, tea.Batch(blurCmd, fcmd, m.folderBar.OpenAtRow(localY))
 	}
 	return m, blurCmd
 }

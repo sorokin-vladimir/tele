@@ -100,6 +100,9 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		return m, nil
 
 	case screens.FolderSelectedMsg:
+		if msg.Superseded(m.folderBar) {
+			return m, nil
+		}
 		folder := 0
 		if msg.Filter != nil {
 			folder = msg.Filter.ID
@@ -110,6 +113,9 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		// not pull anyone out of the forum they are reading.
 		m = m.leaveForum()
 		m, _ = m.selectFolder(folder)
+		if msg.KeepFocus {
+			return m, nil
+		}
 		result, cmd := m.focusPane(FocusChatList)
 		return result.(RootModel), cmd
 

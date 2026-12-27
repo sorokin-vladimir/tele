@@ -77,6 +77,8 @@ func DefaultKeyMap() KeyMap {
 			"k":     ActionUp,
 			"down":  ActionDown,
 			"up":    ActionUp,
+			"G":     ActionGoBottom,
+			"g g":   ActionGoTop,
 			"enter": ActionConfirm,
 		},
 		ContextChatList: {

@@ -20,6 +20,20 @@ On the login screen only `Ctrl+Q` and `Ctrl+C` quit, at every step, including wh
 A bare `q` is typed into the field.
 A quit you rebind works there only if it uses `ctrl` or `alt`.
 
+**Folder pane**
+
+| Key                 | Action                      |
+| ------------------- | --------------------------- |
+| `j` / `↓`           | Move to the next folder     |
+| `k` / `↑`           | Move to the previous folder |
+| `G`                 | Open the last folder        |
+| `g g`               | Open All Chats              |
+| `Enter`             | Open the selected folder    |
+
+`G` and `g g` keep focus in the folder pane.
+Clicking a folder opens it and focuses the chat list, just like `Enter`.
+Clicking below the folders only focuses the pane.
+
 ## Chat list
 
 | Key                 | Action                     |

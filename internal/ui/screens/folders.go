@@ -16,7 +16,9 @@ import (
 // FolderSelectedMsg is emitted when the user confirms a folder selection.
 // Filter is nil when "All Chats" is selected.
 type FolderSelectedMsg struct {
-	Filter *domain.FolderFilter
+	selection uint64
+	Filter    *domain.FolderFilter
+	KeepFocus bool // Jump keys leave focus in the folder pane for the next move.
 }
 
 var allChatsFilter = domain.FolderFilter{ID: 0, Title: "All Chats"}
@@ -29,6 +31,7 @@ type FoldersModel struct {
 	showArchive  bool
 	cursor       int
 	activeIdx    int
+	selection    uint64
 	width        int
 	height       int
 	focused      bool
@@ -138,16 +141,39 @@ func (m FoldersModel) Update(msg tea.Msg) (layout.Pane, tea.Cmd) {
 		if m.cursor > 0 {
 			m.cursor--
 		}
+	case keys.ActionGoTop:
+		m.cursor = 0
+		return &m, m.open(true)
+	case keys.ActionGoBottom:
+		m.cursor = len(m.folders) - 1
+		return &m, m.open(true)
 	case keys.ActionConfirm:
-		m.activeIdx = m.cursor
-		var f *domain.FolderFilter
-		if m.activeIdx > 0 {
-			ff := m.folders[m.activeIdx]
-			f = &ff
-		}
-		return &m, func() tea.Msg { return FolderSelectedMsg{Filter: f} }
+		return &m, m.open(false)
 	}
 	return &m, nil
+}
+
+// OpenAtRow opens the folder under a click. Each folder occupies one content
+// row, starting with All Chats. Blank space below the list has no action.
+func (m *FoldersModel) OpenAtRow(row int) tea.Cmd {
+	if row < 0 || row >= len(m.folders) {
+		return nil
+	}
+	m.cursor = row
+	return m.open(false)
+}
+
+func (m *FoldersModel) open(keepFocus bool) tea.Cmd {
+	m.activeIdx = m.cursor
+	m.selection++
+	msg := FolderSelectedMsg{Filter: m.SelectedFilter(), KeepFocus: keepFocus, selection: m.selection}
+	return func() tea.Msg { return msg }
+}
+
+// Superseded reports whether a newer selection was made while the command
+// was in flight. Direct requests have no sequence number.
+func (msg FolderSelectedMsg) Superseded(m *FoldersModel) bool {
+	return msg.selection != 0 && msg.selection != m.selection
 }
 
 func (m FoldersModel) View() string {

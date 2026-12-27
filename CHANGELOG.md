@@ -11,6 +11,10 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Added
+
+- In the folder pane, `G` opens the last folder and `g g` opens All Chats. Click a folder to open it (#353).
+
 ## [2.1.10] - 2026-12-19
 
 ### Added

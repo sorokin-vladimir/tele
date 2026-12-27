@@ -41,6 +41,10 @@ func (m RootModel) focusNext() (tea.Model, tea.Cmd) {
 	case FocusFolders:
 		return m.focusPane(FocusChatList)
 	case FocusChatList:
+		if m.currentChatID == 0 {
+			// With nothing to focus yet, confirm the visible chat or topic as Enter would.
+			return m.updateChatListPane(keys.ActionConfirm)
+		}
 		return m.focusPane(FocusChat)
 	case FocusChat:
 		if hasFolders {

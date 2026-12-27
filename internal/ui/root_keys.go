@@ -294,10 +294,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.openTopicMenu()
 		}
 		if action != keys.ActionNone && action != keys.ActionShowProfile {
-			newPane, cmd := m.forum.Update(keys.ActionMsg{Action: action})
-			m.forum = newPane.(*screens.TopicListModel)
-			m.syncTopicListWindow()
-			return m, cmd
+			return m.updateChatListPane(action)
 		}
 		return m, nil
 	}
@@ -317,12 +314,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m.openChatMenu()
 		}
 		if action != keys.ActionNone {
-			newPane, cmd := m.chatList.Update(keys.ActionMsg{Action: action})
-			m.chatList = newPane.(*screens.ChatListModel)
-			// The cursor may have moved toward an edge of the window the client
-			// holds; ask for the next one before it gets there.
-			m.syncChatListWindow()
-			return m, cmd
+			return m.updateChatListPane(action)
 		}
 		return m, nil
 	}
@@ -524,4 +516,20 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
+}
+
+// updateChatListPane sends an action to the list currently shown in the middle pane.
+func (m RootModel) updateChatListPane(action keys.Action) (tea.Model, tea.Cmd) {
+	if m.forum != nil {
+		newPane, cmd := m.forum.Update(keys.ActionMsg{Action: action})
+		m.forum = newPane.(*screens.TopicListModel)
+		m.syncTopicListWindow()
+		return m, cmd
+	}
+	newPane, cmd := m.chatList.Update(keys.ActionMsg{Action: action})
+	m.chatList = newPane.(*screens.ChatListModel)
+	// The cursor may have moved toward an edge of the window the client
+	// holds; ask for the next one before it gets there.
+	m.syncChatListWindow()
+	return m, cmd
 }

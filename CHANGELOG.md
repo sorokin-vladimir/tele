@@ -11,6 +11,10 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Changed
+
+- With no chat open, `l` and `→` in the chat list now open the selection like `Enter` (#363).
+
 ## [2.1.10] - 2026-12-19
 
 ### Added

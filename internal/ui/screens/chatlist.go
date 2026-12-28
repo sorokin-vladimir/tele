@@ -141,7 +141,6 @@ func rowIndicators(c project.ChatRow, base lipgloss.Style) string {
 // is what makes the rows chats.
 type ChatListModel struct {
 	rowList[project.ChatRow]
-	width   int
 	spinner components.Spinner
 }
 
@@ -198,11 +197,6 @@ func (m *ChatListModel) SelectedChat() (project.ChatRow, bool) {
 }
 
 func (m *ChatListModel) Context() keys.Context { return keys.ContextChatList }
-
-func (m *ChatListModel) SetSize(width, height int) {
-	m.width = width
-	m.height = height
-}
 
 // Width returns the pane's content width in cells.
 func (m *ChatListModel) Width() int { return m.width }

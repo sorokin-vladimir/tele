@@ -291,3 +291,26 @@ func TestForum_ArchiveFallbackKeepsIt(t *testing.T) {
 	require.Zero(t, m.activeFolder, "the fallback ran")
 	assert.NotNil(t, m.forum)
 }
+
+// The first unread topic is the last row of the initial three-screen request.
+// Its one-row margin needs a topic that the owner has not sent yet.
+func TestForum_FirstUnreadAtWindowEdgeLoadsTheNextRow(t *testing.T) {
+	st := store.NewMemory()
+	topics := make([]domain.Topic, 30)
+	for i := range topics {
+		topics[i] = domain.Topic{
+			ChatID: testForum, ID: i + 1,
+			LastMessage: &domain.Message{ID: i + 1, Date: time.Unix(int64(100-i), 0)},
+		}
+	}
+	topics[17].UnreadCount = 1
+	st.SetTopicsPage(testForum, topics)
+	o := newOwnerStub(st)
+	m := newRootInternal(st, 50).WithOwner(o).WithScreen(ScreenMain)
+	m = step(t, o, m, tea.WindowSizeMsg{Width: 80, Height: 9})
+	m = enterForum(t, o, m)
+
+	require.Equal(t, 17, m.forum.Cursor())
+	assert.Equal(t, 4, m.forum.CursorViewportRow())
+	assert.Contains(t, m.forum.View(), "Topic 19")
+}

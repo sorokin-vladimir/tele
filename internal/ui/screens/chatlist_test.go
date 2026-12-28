@@ -456,8 +456,9 @@ func TestChatList_CursorViewportRow_Scrolled(t *testing.T) {
 		chats[i] = domain.Chat{ID: int64(i + 1)}
 	}
 	setChats(m, chats)
-	m.SetCursorByID(6) // index 5: start = 5-3+1 = 3, row = 5-3 = 2
-	assert.Equal(t, 2, m.CursorViewportRow())
+	m.SetCursorByID(6) // One visible row on either side of the cursor.
+	assert.Equal(t, 4, m.ScrollInfo().Offset)
+	assert.Equal(t, 1, m.CursorViewportRow())
 }
 
 func TestChatListModel_ScrollInfo(t *testing.T) {

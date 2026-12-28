@@ -296,7 +296,6 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if action != keys.ActionNone && action != keys.ActionShowProfile {
 			newPane, cmd := m.forum.Update(keys.ActionMsg{Action: action})
 			m.forum = newPane.(*screens.TopicListModel)
-			m.syncTopicListWindow()
 			return m, cmd
 		}
 		return m, nil
@@ -319,9 +318,6 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if action != keys.ActionNone {
 			newPane, cmd := m.chatList.Update(keys.ActionMsg{Action: action})
 			m.chatList = newPane.(*screens.ChatListModel)
-			// The cursor may have moved toward an edge of the window the client
-			// holds; ask for the next one before it gets there.
-			m.syncChatListWindow()
 			return m, cmd
 		}
 		return m, nil

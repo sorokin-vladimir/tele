@@ -118,34 +118,32 @@ func (l *ListView) move(dir int) {
 	}
 }
 
-// windowOffset returns the index of the first visible row for a window of
-// maxRows. The window stays where it was until the cursor goes past
-// scrollMargin rows from its edge, then moves just enough to keep it there;
-// it is clamped at the list ends, where the cursor reaches the first or last
-// row.
-func (l *ListView) windowOffset(maxRows int) int {
-	if l.count <= maxRows || maxRows <= 0 {
-		l.offset = 0
+// WindowOffset moves the first visible row only when the cursor passes the
+// margin at either edge. At the ends of the list the cursor can reach the
+// first or last row.
+func WindowOffset(offset, cursor, count, maxRows int) int {
+	if count <= maxRows || maxRows <= 0 {
 		return 0
 	}
 	margin := scrollMargin
 	if maxRows < 2*margin+1 {
 		margin = 0 // too few rows to keep a margin on both sides
 	}
-	offset := l.offset
-	if top := l.cursor - margin; top < offset {
+	if top := cursor - margin; top < offset {
 		offset = top
 	}
-	if bottom := l.cursor + margin - maxRows + 1; bottom > offset {
+	if bottom := cursor + margin - maxRows + 1; bottom > offset {
 		offset = bottom
 	}
-	offset = max(0, min(offset, l.count-maxRows))
-	l.offset = offset
-	return offset
+	return max(0, min(offset, count-maxRows))
 }
 
-// Render returns the rows of the visible window (length <= maxRows). When
-// count > maxRows the window centers the cursor, clamped at the list ends.
+func (l *ListView) windowOffset(maxRows int) int {
+	l.offset = WindowOffset(l.offset, l.cursor, l.count, maxRows)
+	return l.offset
+}
+
+// Render returns the rows of the visible window (length <= maxRows).
 // rowFn renders item i; selected is true when i == cursor.
 func (l *ListView) Render(maxRows int, rowFn func(i int, selected bool) string) []string {
 	if l.count == 0 || maxRows <= 0 {

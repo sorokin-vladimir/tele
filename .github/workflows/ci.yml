@@ -65,13 +65,14 @@ jobs:
 
   # Verify the cgo-free static build and tests on the other target OSes. Audio
   # output is platform-specific (oto on macOS/Windows, PulseAudio on Linux), so
-  # building on real runners catches cross-OS breakage early.
+  # building on real runners catches cross-OS breakage early. macOS is left to
+  # the pre-push hook on a Mac: its runners queued for hours and held releases.
   cross-build:
     name: build & test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:

@@ -9,6 +9,10 @@ pre-push:
       run: go test -race ./...
     vuln:
       run: govulncheck ./...
+    # CI has no macOS runner, so a Mac checks what the release ships for it:
+    # the cgo-free build. The race tests above run with cgo.
+    macos-cgo-free:
+      run: '[ "$(go env GOOS)" = darwin ] || exit 0; CGO_ENABLED=0 go build ./... && CGO_ENABLED=0 go vet ./...'
     changelog-reminder:
       run: bash scripts/changelog-reminder.sh
 

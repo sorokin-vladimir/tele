@@ -118,6 +118,7 @@ mise run check      # go vet, golangci-lint (for every OS), go test, govulncheck
 ```
 
 GitHub does not run the workflows on pull requests from forks, so the maintainer runs the checks on your branch by hand.
+CI tests on Linux and Windows only; macOS is tested by the pre-push hook on a Mac, so the maintainer runs a change to macOS code there.
 A pull request that fails `mise run check` waits until it passes.
 
 ## Review

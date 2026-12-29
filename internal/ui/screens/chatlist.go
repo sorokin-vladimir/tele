@@ -143,6 +143,7 @@ type ChatListModel struct {
 	rowList[project.ChatRow]
 	width   int
 	spinner components.Spinner
+	loaded  bool
 }
 
 func NewChatListModel() *ChatListModel {
@@ -152,10 +153,14 @@ func NewChatListModel() *ChatListModel {
 // TickSpinner advances the spinner frame. Called by root on SpinnerTickMsg.
 func (m *ChatListModel) TickSpinner() { m.spinner.Tick() }
 
-// IsLoadingChats reports whether the chat list is still showing its
-// "Loading chats..." spinner (no chats received yet), matching View. Drives the
-// spinner tick loop (issue #147).
-func (m *ChatListModel) IsLoadingChats() bool { return m.total == 0 }
+// SetWindow records that the server answered, including an empty result.
+func (m *ChatListModel) SetWindow(offset, total int, rows []project.ChatRow) {
+	m.rowList.SetWindow(offset, total, rows)
+	m.loaded = true
+}
+
+// IsLoadingChats reports whether the chat list is still waiting for its first window.
+func (m *ChatListModel) IsLoadingChats() bool { return !m.loaded }
 
 // HighlightChat starts a fade highlight on the chat-list row for the given id.
 func (m *ChatListModel) HighlightChat(id int64) { m.highlight(id) }
@@ -241,10 +246,13 @@ func (m *ChatListModel) Update(msg tea.Msg) (layout.Pane, tea.Cmd) {
 }
 
 func (m *ChatListModel) View() string {
-	if m.total == 0 {
+	if m.IsLoadingChats() {
 		// Painted here: the pane this returns to frames the content and paints
 		// only what it adds itself (#260).
 		return theme.S().Body.Render(m.spinner.View() + " Loading chats...")
+	}
+	if m.total == 0 {
+		return theme.S().Body.Render("No chats")
 	}
 	start, end := m.visibleRange()
 

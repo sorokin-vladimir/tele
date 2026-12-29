@@ -80,6 +80,9 @@ func TestUpdateLoop_RefreshesFolderFilters(t *testing.T) {
 	a.Subscribe(project.ChatListWindow{Limit: 10})
 	initial, got := recvDelta(t, a)
 	require.True(t, got)
+	require.Equal(t, project.ChatListReset, initial.ChatList.Kind)
+	initial, got = recvDelta(t, a)
+	require.True(t, got)
 	require.Len(t, initial.ChatList.Folders.Filters, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() {

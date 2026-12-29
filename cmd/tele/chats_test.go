@@ -58,14 +58,19 @@ func newFakeAccount() *fakeAccount {
 
 func (f *fakeAccount) Stream() <-chan any { return f.stream }
 
+func (f *fakeAccount) FolderFilters(context.Context) ([]domain.FolderFilter, error) {
+	return f.folders, nil
+}
+
 func (f *fakeAccount) Subscribe(w project.Window) project.SubID {
 	f.subs = append(f.subs, w)
 	id := project.SubID(len(f.subs))
 	if _, ok := w.(project.ChatListWindow); ok {
-		f.stream <- project.Delta{Sub: id, ChatList: &project.ChatListDelta{
-			Kind: project.ChatListReset, Total: len(f.chats), Rows: f.chats,
-			Folders: project.FolderCounts{Filters: f.folders},
-		}}
+		for _, delta := range project.DiffChatList(project.ChatListContents{}, project.ChatListContents{
+			Total: len(f.chats), Rows: f.chats, Folders: project.FolderCounts{Filters: f.folders},
+		}) {
+			f.stream <- project.Delta{Sub: id, ChatList: &delta}
+		}
 	}
 	return id
 }
@@ -392,6 +397,18 @@ func TestChats_ListsTheFolderAskedFor(t *testing.T) {
 		if out.String() != "7  Team\n" {
 			t.Errorf("printed %q", out.String())
 		}
+	}
+}
+
+func TestChats_KnownEmptyFolderSucceeds(t *testing.T) {
+	acc := newFakeAccount()
+	acc.folders = []domain.FolderFilter{{ID: 5, Title: "Unread", ExcludeRead: true, ExcludeMuted: true}}
+	var out bytes.Buffer
+	if err := listChats(shortCtx(t), acc, &out, nil, chatsQuery{folder: 5, asJSON: true}); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("printed %q for an empty folder", out.String())
 	}
 }
 

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -47,10 +48,9 @@ func (m RootModel) handleChatListDelta(d *project.ChatListDelta) (RootModel, tea
 		cmd := m.setFolders(d.Folders.Filters)
 		m.folderBar.SetUnreadCounts(d.Folders.Unread)
 		m.folderBar.SetArchivePresent(d.Folders.ArchivePresent)
-		// The Archive folder was showing and just became empty (the last archived
-		// chat was unarchived): fall back to All Chats so the user is not
-		// stranded on an empty list.
-		if m.activeFolder == domainArchiveFolderID && !d.Folders.ArchivePresent {
+		// A deleted folder or an archive that became empty disappears from
+		// the folder bar. Switch the chat list to All Chats as well.
+		if !slices.ContainsFunc(m.folderBar.Folders(), func(f domain.FolderFilter) bool { return f.ID == m.activeFolder }) {
 			next, selCmd := m.selectFolder(0)
 			return next, tea.Batch(cmd, selCmd)
 		}

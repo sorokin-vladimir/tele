@@ -31,6 +31,19 @@ func (o *Owner) Start(ctx context.Context) error {
 // notification decision. Publishing deltas is the commit listener's job, not
 // this loop's.
 func (o *Owner) RunUpdates(ctx context.Context) {
+	refreshFolders := make(chan struct{}, 1)
+	o.spawn(func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-o.ctx.Done():
+				return
+			case <-refreshFolders:
+				o.refreshFolderFilters(o.ctx)
+			}
+		}
+	})
 	for {
 		select {
 		case <-ctx.Done():
@@ -38,6 +51,13 @@ func (o *Owner) RunUpdates(ctx context.Context) {
 		case evt := <-o.events:
 			o.log.Debug("incoming update", zap.Int("kind", int(evt.Kind)))
 			o.heard()
+			if evt.Kind == store.EventFolderFiltersChanged {
+				select {
+				case refreshFolders <- struct{}{}:
+				default:
+				}
+				continue
+			}
 			o.handleEvent(evt)
 		}
 	}
@@ -152,18 +172,22 @@ func (o *Owner) loadForumTopics(ctx context.Context, chats []domain.Chat) {
 	}
 }
 
-// LoadFolderFilters refreshes folder filters from the network. Returns the
-// filters so the caller can push them to a view; an empty result means the
-// account has none and the cached list should stand.
+func (o *Owner) refreshFolderFilters(ctx context.Context) {
+	if _, err := o.LoadFolderFilters(ctx); err != nil {
+		o.log.Warn("GetDialogFilters failed", zap.Error(err))
+	}
+}
+
+// LoadFolderFilters replaces the cached filters with Telegram's list.
 func (o *Owner) LoadFolderFilters(ctx context.Context) ([]domain.FolderFilter, error) {
+	o.folderMu.Lock()
+	defer o.folderMu.Unlock()
 	filters, err := o.client.GetDialogFilters(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if len(filters) == 0 {
-		return nil, nil
-	}
 	o.log.Info("folder filters loaded", zap.Int("count", len(filters)))
 	o.state.SetFolderFilters(filters)
+	o.Refresh()
 	return filters, nil
 }

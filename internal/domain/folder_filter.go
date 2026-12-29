@@ -36,10 +36,11 @@ func (f FolderFilter) Matches(chat Chat) bool {
 	}
 
 	// Apply exclusion flags (category matches only; explicit peers bypass these above)
-	if f.ExcludeRead && chat.UnreadCount == 0 {
+	hasMention := chat.UnreadMentionsCount > 0
+	if f.ExcludeRead && chat.UnreadCount == 0 && !chat.UnreadMark && !hasMention {
 		return false
 	}
-	if f.ExcludeMuted && chat.IsMuted {
+	if f.ExcludeMuted && chat.IsMuted && (!hasMention || chat.IsArchived) {
 		return false
 	}
 	if f.ExcludeArchived && chat.IsArchived {

@@ -109,6 +109,16 @@ func listLimit(cmd *cobra.Command, n int) error {
 // as JSON Lines. The list is the one a window would show, folder rules and
 // all, since only the owner holds what they are judged on.
 func listChats(ctx context.Context, acc accountSurface, out, errOut io.Writer, q chatsQuery) error {
+	if q.folder != 0 && q.folder != domain.ArchiveFolderID {
+		filters, err := acc.FolderFilters(ctx)
+		if err != nil {
+			return err
+		}
+		if !hasFolder(filters, q.folder) {
+			return &exitCode{code: notFoundCode, msg: fmt.Sprintf(
+				"There is no folder %d. The folders are:\n%s", q.folder, strings.TrimSuffix(foldersText(filters), "\n"))}
+		}
+	}
 	d, err := firstDelta(ctx, acc, project.ChatListWindow{Folder: q.folder, Limit: math.MaxInt32})
 	if err != nil {
 		return err
@@ -116,10 +126,6 @@ func listChats(ctx context.Context, acc accountSurface, out, errOut io.Writer, q
 	list := d.ChatList
 	if list == nil {
 		return errors.New("the account answered with something other than its chats")
-	}
-	if q.folder != 0 && q.folder != domain.ArchiveFolderID && !hasFolder(list.Folders.Filters, q.folder) {
-		return &exitCode{code: notFoundCode, msg: fmt.Sprintf(
-			"There is no folder %d. The folders are:\n%s", q.folder, strings.TrimSuffix(foldersText(list.Folders.Filters), "\n"))}
 	}
 	var rows []project.ChatRow
 	for _, c := range list.Rows {

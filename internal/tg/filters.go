@@ -2,6 +2,7 @@ package tg
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/gotd/td/tg"
 	"github.com/sorokin-vladimir/tele/internal/domain"
@@ -30,29 +31,47 @@ func (c *GotdClient) GetDialogFilters(ctx context.Context) ([]domain.FolderFilte
 func parseDialogFilters(raw []tg.DialogFilterClass) []domain.FolderFilter {
 	var out []domain.FolderFilter
 	for _, f := range raw {
-		df, ok := f.(*tg.DialogFilter)
-		if !ok {
-			// Skip DialogFilterDefault (All Chats sentinel) and DialogFilterChatlist
-			continue
+		switch df := f.(type) {
+		case *tg.DialogFilter:
+			out = append(out, domain.FolderFilter{
+				ID:              df.ID,
+				Title:           folderTitle(df.ID, df.Title.Text, df.Emoticon),
+				Emoji:           df.Emoticon,
+				PinnedPeers:     extractPeerIDs(df.PinnedPeers),
+				IncludePeers:    extractPeerIDs(df.IncludePeers),
+				ExcludePeers:    extractPeerIDs(df.ExcludePeers),
+				Contacts:        df.Contacts,
+				NonContacts:     df.NonContacts,
+				Groups:          df.Groups,
+				Broadcasts:      df.Broadcasts,
+				Bots:            df.Bots,
+				ExcludeMuted:    df.ExcludeMuted,
+				ExcludeRead:     df.ExcludeRead,
+				ExcludeArchived: df.ExcludeArchived,
+			})
+		case *tg.DialogFilterChatlist:
+			out = append(out, domain.FolderFilter{
+				ID:           df.ID,
+				Title:        folderTitle(df.ID, df.Title.Text, df.Emoticon),
+				Emoji:        df.Emoticon,
+				ReadOnly:     true,
+				PinnedPeers:  extractPeerIDs(df.PinnedPeers),
+				IncludePeers: extractPeerIDs(df.IncludePeers),
+			})
 		}
-		out = append(out, domain.FolderFilter{
-			ID:              df.ID,
-			Title:           df.Title.Text,
-			Emoji:           df.Emoticon,
-			PinnedPeers:     extractPeerIDs(df.PinnedPeers),
-			IncludePeers:    extractPeerIDs(df.IncludePeers),
-			ExcludePeers:    extractPeerIDs(df.ExcludePeers),
-			Contacts:        df.Contacts,
-			NonContacts:     df.NonContacts,
-			Groups:          df.Groups,
-			Broadcasts:      df.Broadcasts,
-			Bots:            df.Bots,
-			ExcludeMuted:    df.ExcludeMuted,
-			ExcludeRead:     df.ExcludeRead,
-			ExcludeArchived: df.ExcludeArchived,
-		})
 	}
 	return out
+}
+
+// Telegram includes the regular emoji fallback for custom emoji in title text.
+func folderTitle(id int, title, emoticon string) string {
+	if title != "" {
+		return title
+	}
+	if emoticon != "" {
+		return emoticon
+	}
+	return fmt.Sprintf("Folder %d", id)
 }
 
 func extractPeerIDs(peers []tg.InputPeerClass) []int64 {

@@ -103,15 +103,7 @@ func (o *Owner) runLogin(ctx context.Context) {
 // is ready once the chat list is in: folders follow on their own, and the
 // cached ones are on screen until they do.
 func (o *Owner) loadAccount(ctx context.Context) {
-	o.spawn(func() {
-		if _, err := o.LoadFolderFilters(ctx); err != nil {
-			o.log.Warn("GetDialogFilters failed", zap.Error(err))
-			return
-		}
-		// Folders are written without a change to commit, so the chat lists
-		// on screen are rebuilt here.
-		o.Refresh()
-	})
+	o.spawn(func() { o.refreshFolderFilters(ctx) })
 	if err := o.Bootstrap(ctx); err != nil {
 		o.log.Error("GetDialogs failed", zap.Error(err))
 		return

@@ -61,7 +61,7 @@ func (o *Owner) Chat(_ context.Context, chatID int64) (project.ChatRow, bool, er
 }
 
 // FolderFilters answers with the folders the owner already holds. It does not
-// go to Telegram: LoadFolderFilters is the refresh, and it runs once at start.
+// go to Telegram. LoadFolderFilters refreshes the list on startup and on updates.
 func (o *Owner) FolderFilters(_ context.Context) ([]domain.FolderFilter, error) {
 	return o.state.Store().FolderFilters(), nil
 }

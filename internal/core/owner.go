@@ -44,6 +44,8 @@ type Owner struct {
 	authFlow *internaltg.AuthFlow
 
 	events <-chan store.Event
+	// folderMu serializes server refreshes with optimistic membership changes.
+	folderMu sync.Mutex
 	// clients are the attached clients, each with its own subscriptions and
 	// its own stream. Nothing the owner says is shared between them on the way
 	// out (#309).

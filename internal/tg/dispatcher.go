@@ -35,6 +35,23 @@ func setupDispatcher(
 	names *nameCache,
 	telegramNow func() time.Time,
 ) {
+	folderFiltersChanged := func(ctx context.Context) error {
+		select {
+		case mustDeliver <- store.Event{Kind: store.EventFolderFiltersChanged}:
+		case <-ctx.Done():
+		}
+		return nil
+	}
+	dispatcher.OnDialogFilter(func(ctx context.Context, _ tg.Entities, _ *tg.UpdateDialogFilter) error {
+		return folderFiltersChanged(ctx)
+	})
+	dispatcher.OnDialogFilterOrder(func(ctx context.Context, _ tg.Entities, _ *tg.UpdateDialogFilterOrder) error {
+		return folderFiltersChanged(ctx)
+	})
+	dispatcher.OnDialogFilters(func(ctx context.Context, _ tg.Entities, _ *tg.UpdateDialogFilters) error {
+		return folderFiltersChanged(ctx)
+	})
+
 	var drops atomic.Int64
 
 	logDrop := func(kind string) {

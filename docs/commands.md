@@ -62,7 +62,7 @@ With no flag it is the main list, without the archived chats.
 | -------------- | -------------------------------------------------------------------------------- |
 | `--unread`     | Only the chats with something unread, the ones marked unread among them          |
 | `--archived`   | The archived chats instead of the main list                                      |
-| `--folder <id>` | The chats of one of your folders, as the chat list shows it. A folder you do not have exits 5 and lists the ones you do |
+| `--folder <id>` | The chats of one of your folders, including shared folders. An existing folder can be empty, and an unknown ID exits 5 and lists your folders |
 | `--all`        | Every chat of the list, lifting `cli.list_limit`                                 |
 | `--limit <n>`  | At most this many, the first of what the other flags leave; overrides `cli.list_limit` |
 | `--json`       | A JSON object a chat, described in [cli.md](cli.md#tele-chats---json)            |

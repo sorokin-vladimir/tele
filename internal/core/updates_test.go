@@ -72,6 +72,32 @@ func TestUpdateLoop_AppliesAndPublishes(t *testing.T) {
 	assert.Equal(t, 1, c.UnreadCount, "the owner applied the mutation, not the client")
 }
 
+func TestUpdateLoop_RefreshesFolderFilters(t *testing.T) {
+	o, events, st := newTestOwner(t)
+	o.client = loginConn{} // Telegram now has no folders.
+	st.SetFolderFilters([]domain.FolderFilter{{ID: 5, Title: "Unread"}})
+	a := testClient(o)
+	a.Subscribe(project.ChatListWindow{Limit: 10})
+	initial, got := recvDelta(t, a)
+	require.True(t, got)
+	require.Len(t, initial.ChatList.Folders.Filters, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(func() {
+		cancel()
+		o.Stop()
+	})
+	go o.RunUpdates(ctx)
+
+	events <- store.Event{Kind: store.EventFolderFiltersChanged}
+
+	delta, got := recvDelta(t, a)
+	require.True(t, got)
+	require.NotNil(t, delta.ChatList)
+	assert.Equal(t, project.ChatListFolders, delta.ChatList.Kind)
+	assert.Empty(t, delta.ChatList.Folders.Filters)
+	assert.Empty(t, st.FolderFilters())
+}
+
 // A read receipt that does not advance the pointer changes nothing, so no client
 // is woken.
 func TestUpdateLoop_NoopEventPublishesNothing(t *testing.T) {

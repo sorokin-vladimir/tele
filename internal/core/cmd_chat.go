@@ -160,6 +160,8 @@ func (o *Owner) AddToFolder(ctx context.Context, filterID int, chatID int64, add
 	if err != nil {
 		return err
 	}
+	o.folderMu.Lock()
+	defer o.folderMu.Unlock()
 	if _, changed := o.state.ApplyFolderMembership(filterID, chatID, add); !changed {
 		return nil
 	}

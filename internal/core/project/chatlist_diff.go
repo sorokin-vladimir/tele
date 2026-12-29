@@ -36,7 +36,9 @@ type ChatListDelta struct {
 func DiffChatList(prev, next ChatListContents) []ChatListDelta {
 	var out []ChatListDelta
 
-	if !sameRowIDs(prev.Rows, next.Rows) || prev.Offset != next.Offset || prev.Total != next.Total {
+	// BuildChatList gives even an empty window a non-nil Rows slice.
+	first := prev.Rows == nil && next.Rows != nil
+	if first || !sameRowIDs(prev.Rows, next.Rows) || prev.Offset != next.Offset || prev.Total != next.Total {
 		out = append(out, ChatListDelta{
 			Kind:   ChatListReset,
 			Offset: next.Offset,

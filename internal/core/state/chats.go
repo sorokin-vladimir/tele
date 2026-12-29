@@ -134,7 +134,7 @@ func (s *State) ApplyFolderMembership(filterID int, chatID int64, add bool) (Cha
 			break
 		}
 	}
-	if idx < 0 {
+	if idx < 0 || filters[idx].ReadOnly {
 		return Change{}, false
 	}
 	next := toggleChatID(filters[idx].IncludePeers, chatID, add)

@@ -241,6 +241,8 @@ type FolderFilter struct {
 	ID    int // Telegram filter ID; 0 = "All Chats" sentinel
 	Title string
 	Emoji string
+	// ReadOnly marks chatlists whose membership tele cannot edit.
+	ReadOnly bool
 
 	PinnedPeers  []int64
 	IncludePeers []int64

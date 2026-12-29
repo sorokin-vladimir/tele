@@ -62,7 +62,7 @@ type ChatContextMenu struct {
 // carries everything the main items need, so the menu opens at once; folders
 // come from an owner query and arrive through SetFolders (#278).
 func NewChatContextMenu(chat project.ChatRow, folders []domain.FolderFilter, km keys.KeyMap) *ChatContextMenu {
-	cm := &ChatContextMenu{chat: chat, folders: folders, keyMap: km, list: NewListView(true)}
+	cm := &ChatContextMenu{chat: chat, folders: editableFolders(folders), keyMap: km, list: NewListView(true)}
 	cm.setItems(cm.mainItems())
 	return cm
 }
@@ -88,7 +88,7 @@ func (cm *ChatContextMenu) ChatID() int64 { return cm.chat.ID }
 // main items gain "Add to folder" when there are any; the cursor stays on the
 // item it was on rather than on whatever slid under it.
 func (cm *ChatContextMenu) SetFolders(folders []domain.FolderFilter) {
-	cm.folders = folders
+	cm.folders = editableFolders(folders)
 	if cm.state != chatStateMain {
 		return
 	}
@@ -170,6 +170,16 @@ func (cm *ChatContextMenu) folderSubItems() []menuItem {
 	items = append(items, menuItem{label: "─────────", action: keys.ActionNone, separator: true})
 	items = append(items, menuItem{label: "Cancel", action: keys.ActionCancel})
 	return items
+}
+
+func editableFolders(folders []domain.FolderFilter) []domain.FolderFilter {
+	var editable []domain.FolderFilter
+	for _, folder := range folders {
+		if !folder.ReadOnly {
+			editable = append(editable, folder)
+		}
+	}
+	return editable
 }
 
 func folderContains(f domain.FolderFilter, chatID int64) bool {

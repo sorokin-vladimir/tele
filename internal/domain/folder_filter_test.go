@@ -81,6 +81,20 @@ func TestFolderFilter_ExcludeRead(t *testing.T) {
 	assert.False(t, f.Matches(dmChat), "read chat (UnreadCount==0) must be excluded")
 }
 
+func TestFolderFilter_UnreadMarkAndMentions(t *testing.T) {
+	f := domain.FolderFilter{Contacts: true, ExcludeRead: true, ExcludeMuted: true}
+	chat := dmChat
+	chat.UnreadMark = true
+	assert.True(t, f.Matches(chat))
+	chat.IsMuted = true
+	assert.False(t, f.Matches(chat))
+	chat.UnreadMark = false
+	chat.UnreadMentionsCount = 1
+	assert.True(t, f.Matches(chat))
+	chat.IsArchived = true
+	assert.False(t, f.Matches(chat))
+}
+
 func TestFolderFilter_SuperGroupMatchesGroups(t *testing.T) {
 	superGroup := domain.Chat{ID: 8, Peer: domain.Peer{ID: 8, Type: domain.PeerSuperGroup}}
 	f := domain.FolderFilter{Groups: true}

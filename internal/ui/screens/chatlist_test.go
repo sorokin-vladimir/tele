@@ -279,6 +279,14 @@ func TestChatList_EmptyShowsSpinner(t *testing.T) {
 	assert.True(t, strings.HasPrefix(view, "["))
 }
 
+func TestChatList_LoadedEmptyWindowShowsNoChats(t *testing.T) {
+	m := screens.NewChatListModel()
+	m.SetWindow(0, 0, nil)
+	assert.False(t, m.IsLoadingChats())
+	assert.Contains(t, m.View(), "No chats")
+	assert.NotContains(t, m.View(), "Loading chats...")
+}
+
 func TestChatList_Confirm_SetsActiveIdx(t *testing.T) {
 	m := screens.NewChatListModel()
 	setChats(m, makeTestChats())

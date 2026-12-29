@@ -232,6 +232,25 @@ func TestBuildChatList_AFolderCountsAForumByItsTopics(t *testing.T) {
 	assert.Equal(t, 1, got.Folders.Unread[2])
 }
 
+func TestBuildChatList_UnreadFolderUsesForumTopics(t *testing.T) {
+	read := forumChat()
+	read.UnreadCount = 7
+	unread := domain.Chat{ID: 51, IsForum: true, Peer: domain.Peer{ID: 51, Type: domain.PeerSuperGroup}}
+	r := &fakeReader{
+		chats:   []domain.Chat{read, unread},
+		filters: []domain.FolderFilter{{ID: 5, Title: "Unread", Groups: true, ExcludeRead: true}},
+		topics: map[int64][]domain.Topic{
+			forum: {{ChatID: forum, ID: 12}},
+			51:    {{ChatID: 51, ID: 12, UnreadCount: 1}},
+		},
+	}
+
+	got := project.BuildChatList(r, project.ChatListWindow{Folder: 5, Limit: 10})
+	require.Len(t, got.Rows, 1)
+	assert.Equal(t, unread.ID, got.Rows[0].ID)
+	assert.Equal(t, 1, got.Folders.Unread[5])
+}
+
 // A topic named before anything about it arrived is still a window onto its
 // messages, under a title the client supplies.
 func TestBuildHistory_ATopicNotYetDescribedStillShowsItsMessages(t *testing.T) {

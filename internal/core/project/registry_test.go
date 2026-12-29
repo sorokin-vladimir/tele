@@ -72,6 +72,22 @@ func TestRegistry_SubscribeRepliesWithCurrentContents(t *testing.T) {
 	assert.Equal(t, id, deltas[0].Sub)
 }
 
+func TestRegistry_SubscribeRepliesToAnEmptyWindow(t *testing.T) {
+	g, rec := newRegistry(&fakeReader{})
+	id := subscribe(g, project.ChatListWindow{Limit: 10})
+	deltas := rec.take()
+
+	require.Len(t, deltas, 1)
+	require.NotNil(t, deltas[0].ChatList)
+	assert.Equal(t, id, deltas[0].Sub)
+	assert.Equal(t, project.ChatListReset, deltas[0].ChatList.Kind)
+	assert.Zero(t, deltas[0].ChatList.Total)
+	assert.Empty(t, deltas[0].ChatList.Rows)
+
+	g.Refresh()
+	assert.Empty(t, rec.take())
+}
+
 func TestRegistry_ResubscribeIsResync(t *testing.T) {
 	r := &fakeReader{chats: chats(3)}
 	g, rec := newRegistry(r)

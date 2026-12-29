@@ -11,6 +11,12 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
 
 ## [Unreleased]
 
+### Fixed
+
+- Folder changes sync while tele runs, and shared folders appear as read-only.
+  Folder filtering respects inherited mutes and forum unread counts.
+  `tele chats --folder` accepts existing folders, and the chat pane shows an empty state when a folder has no chats (#447).
+
 ## [2.1.10] - 2026-12-19
 
 ### Added

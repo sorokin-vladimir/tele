@@ -40,6 +40,8 @@ const (
 	// named in Event.MsgIDs again, or the first page when Event.TopicsPage is
 	// set, since only that page states the order topics are pinned in.
 	EventTopicsChanged
+	// EventFolderFiltersChanged asks the owner to refresh the folder list.
+	EventFolderFiltersChanged
 )
 
 type Event struct {

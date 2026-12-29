@@ -34,7 +34,25 @@ func setupDispatcher(
 	shouldSuppress func(id int) bool,
 	names *nameCache,
 	telegramNow func() time.Time,
+	dialogMutes *dialogMutes,
 ) {
+	folderFiltersChanged := func(ctx context.Context) error {
+		select {
+		case mustDeliver <- store.Event{Kind: store.EventFolderFiltersChanged}:
+		case <-ctx.Done():
+		}
+		return nil
+	}
+	dispatcher.OnDialogFilter(func(ctx context.Context, _ tg.Entities, _ *tg.UpdateDialogFilter) error {
+		return folderFiltersChanged(ctx)
+	})
+	dispatcher.OnDialogFilterOrder(func(ctx context.Context, _ tg.Entities, _ *tg.UpdateDialogFilterOrder) error {
+		return folderFiltersChanged(ctx)
+	})
+	dispatcher.OnDialogFilters(func(ctx context.Context, _ tg.Entities, _ *tg.UpdateDialogFilters) error {
+		return folderFiltersChanged(ctx)
+	})
+
 	var drops atomic.Int64
 
 	logDrop := func(kind string) {
@@ -328,32 +346,36 @@ func setupDispatcher(
 		return nil
 	})
 
-	// Mute/unmute performed on another device. Keeps the store's per-chat mute
-	// flag in sync at runtime so notifications and the chat list stay correct
-	// without a restart. NotifySettings is a generic (non-pts) update, so it is
-	// safe to handle via the dispatcher.
+	// Per-chat and category settings can both change on another device.
 	dispatcher.OnNotifySettings(func(ctx context.Context, e tg.Entities, upd *tg.UpdateNotifySettings) error {
-		// We track per-chat and per-topic mute state; global category defaults
-		// (NotifyUsers/NotifyChats/NotifyBroadcasts) are ignored. A topic's is
-		// read again with the topic, like everything else about it (#275).
-		if nt, ok := upd.Peer.(*tg.NotifyForumTopic); ok {
-			return topicsChanged(ctx, store.Event{ChatID: peerIDFromPeer(nt.Peer), MsgIDs: []int{nt.TopMsgID}})
+		publishMute := func(chatID int64, muted bool) {
+			select {
+			case mustDeliver <- store.Event{Kind: store.EventMuteUpdate, ChatID: chatID, Muted: muted}:
+			case <-ctx.Done():
+			}
 		}
-		np, ok := upd.Peer.(*tg.NotifyPeer)
-		if !ok {
+		now := telegramNow()
+		var category notifyCategory
+		switch peer := upd.Peer.(type) {
+		case *tg.NotifyForumTopic:
+			return topicsChanged(ctx, store.Event{ChatID: peerIDFromPeer(peer.Peer), MsgIDs: []int{peer.TopMsgID}})
+		case *tg.NotifyPeer:
+			if id := peerIDFromPeer(peer.Peer); id != 0 {
+				publishMute(id, dialogMutes.updatePeer(peer.Peer, e, upd.NotifySettings, now))
+			}
+			return nil
+		case *tg.NotifyUsers:
+			category = notifyUsers
+		case *tg.NotifyChats:
+			category = notifyGroups
+		case *tg.NotifyBroadcasts:
+			category = notifyChannels
+		default:
 			return nil
 		}
-		chatID := peerIDFromPeer(np.Peer)
-		if chatID == 0 {
-			return nil
-		}
-		select {
-		case mustDeliver <- store.Event{
-			Kind:   store.EventMuteUpdate,
-			ChatID: chatID,
-			Muted:  mutedFromSettings(upd.NotifySettings, telegramNow()),
-		}:
-		case <-ctx.Done():
+		muted, changed := dialogMutes.setDefault(category, upd.NotifySettings, now)
+		for _, id := range changed {
+			publishMute(id, muted)
 		}
 		return nil
 	})

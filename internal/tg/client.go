@@ -56,6 +56,7 @@ type GotdClient struct {
 	updates      chan store.Event
 	log          *zap.Logger
 	traceLog     *zap.Logger
+	dialogMutes  dialogMutes
 	suppressMu   sync.Mutex
 	suppressIDs  map[int]struct{}
 	stateStorage updates.StateStorage
@@ -161,7 +162,7 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 			return true
 		}
 		return false
-	}, c.senderNames, c.telegramNow)
+	}, c.senderNames, c.telegramNow, &c.dialogMutes)
 
 	// updates.New does not return an error — confirmed via go doc.
 	updCfg := updates.Config{

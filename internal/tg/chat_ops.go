@@ -30,16 +30,21 @@ func (c *GotdClient) SetMuted(ctx context.Context, peer domain.Peer, topicID int
 		return err
 	}
 	return WithRetry(ctx, func() error {
-		var settings tg.InputPeerNotifySettings
+		until := 0
 		if muted {
-			settings.SetMuteUntil(math.MaxInt32)
-		} else {
-			settings.SetMuteUntil(0)
+			until = math.MaxInt32
 		}
+		var settings tg.InputPeerNotifySettings
+		settings.SetMuteUntil(until)
 		_, err := api.AccountUpdateNotifySettings(ctx, &tg.AccountUpdateNotifySettingsRequest{
 			Peer:     notifyPeer(peerToInput(peer), topicID),
 			Settings: settings,
 		})
+		if err == nil && topicID == 0 {
+			var applied tg.PeerNotifySettings
+			applied.SetMuteUntil(until)
+			c.dialogMutes.remember(peer, applied, c.telegramNow())
+		}
 		return err
 	})
 }

@@ -77,12 +77,18 @@ type ChatListContents struct {
 func BuildChatList(r Reader, w ChatListWindow) ChatListContents {
 	all := r.Chats()
 	filters := r.FolderFilters()
-	filtered := filterChats(all, w.Folder, filters)
+	forumRows := make(map[int64]ChatRow)
+	for _, chat := range all {
+		if chat.IsForum {
+			forumRows[chat.ID] = Row(chat, r.Topics(chat.ID))
+		}
+	}
+	filtered := filterChats(all, w.Folder, filters, forumRows)
 
 	out := ChatListContents{
 		Offset:  w.Offset,
 		Total:   len(filtered),
-		Folders: folderCounts(r, all, filters),
+		Folders: folderCounts(all, filters, forumRows),
 	}
 
 	start := w.Offset
@@ -98,7 +104,11 @@ func BuildChatList(r Reader, w ChatListWindow) ChatListContents {
 	}
 	out.Rows = make([]ChatRow, 0, end-start)
 	for _, c := range filtered[start:end] {
-		out.Rows = append(out.Rows, Row(c, r.Topics(c.ID)))
+		row, ok := forumRows[c.ID]
+		if !ok {
+			row = Row(c, nil)
+		}
+		out.Rows = append(out.Rows, row)
 	}
 	return out
 }
@@ -138,24 +148,19 @@ func Row(c domain.Chat, topics []domain.Topic) ChatRow {
 	return row
 }
 
-// hasUnread reports whether a chat counts as unread for a folder: a forum when
-// any of its topics is, any other chat by its own count.
-func hasUnread(r Reader, c domain.Chat) bool {
-	if !c.IsForum {
-		return c.UnreadCount > 0
+// folderChat gives folder predicates the same read state the forum row shows.
+func folderChat(chat domain.Chat, forumRows map[int64]ChatRow) domain.Chat {
+	if row, ok := forumRows[chat.ID]; ok {
+		chat.UnreadCount = row.Unread
+		chat.UnreadMentionsCount = row.Mentions
 	}
-	for _, t := range r.Topics(c.ID) {
-		if t.UnreadCount > 0 {
-			return true
-		}
-	}
-	return false
+	return chat
 }
 
 // filterChats applies one folder to the ordered list. It is the former
 // ui.filteredChats, moved here because only the holder of the whole list can
 // window it.
-func filterChats(all []domain.Chat, folder int, filters []domain.FolderFilter) []domain.Chat {
+func filterChats(all []domain.Chat, folder int, filters []domain.FolderFilter, forumRows map[int64]ChatRow) []domain.Chat {
 	out := make([]domain.Chat, 0, len(all))
 	switch folder {
 	case domain.ArchiveFolderID:
@@ -178,7 +183,7 @@ func filterChats(all []domain.Chat, folder int, filters []domain.FolderFilter) [
 		// FolderFilter.Matches owns Telegram's folder rules, including whether
 		// archived chats are excluded.
 		for _, c := range all {
-			if f.Matches(c) {
+			if f.Matches(folderChat(c, forumRows)) {
 				out = append(out, c)
 			}
 		}
@@ -198,7 +203,7 @@ func filterByID(filters []domain.FolderFilter, id int) (domain.FolderFilter, boo
 // folderCounts is the former ui.computeFolderUnreads plus ui.hasArchivedChats.
 // All Chats carries no badge and Archive intentionally shows no count, matching
 // the official client.
-func folderCounts(r Reader, all []domain.Chat, filters []domain.FolderFilter) FolderCounts {
+func folderCounts(all []domain.Chat, filters []domain.FolderFilter, forumRows map[int64]ChatRow) FolderCounts {
 	fc := FolderCounts{Filters: filters, Unread: make(map[int]int)}
 	for _, c := range all {
 		if c.IsArchived {
@@ -212,7 +217,8 @@ func folderCounts(r Reader, all []domain.Chat, filters []domain.FolderFilter) Fo
 		}
 		n := 0
 		for _, c := range all {
-			if f.Matches(c) && hasUnread(r, c) {
+			chat := folderChat(c, forumRows)
+			if chat.UnreadCount > 0 && f.Matches(chat) {
 				n++
 			}
 		}

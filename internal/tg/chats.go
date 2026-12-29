@@ -27,6 +27,9 @@ func (c *GotdClient) getDialogs(ctx context.Context, folderID int) ([]domain.Cha
 		return nil, err
 	}
 
+	if folderID == 0 {
+		c.loadMuteDefaults(ctx, api)
+	}
 	c.log.Debug("GetDialogs start")
 
 	const pageSize = 100
@@ -303,7 +306,7 @@ func (c *GotdClient) parseDialogs(result tg.MessagesDialogsClass) []domain.Chat 
 		if !converted {
 			continue
 		}
-		chat.IsMuted = isMuted(dlg, c.telegramNow())
+		chat.IsMuted = c.dialogMutes.remember(chat.Peer, dlg.NotifySettings, c.telegramNow())
 		// Derive archived state from the dialog's own folder, not from which
 		// folder we queried: messages.getDialogs(folder_id=1) also returns the
 		// main folder's pinned dialogs, which must not be marked archived.
@@ -411,22 +414,12 @@ func convertChannel(ch *tg.Channel) (domain.Chat, bool) {
 	}, true
 }
 
-func isMuted(d *tg.Dialog, telegramNow time.Time) bool {
-	return mutedFromSettings(d.NotifySettings, telegramNow)
+func mutedFromSettings(s tg.PeerNotifySettings, telegramNow time.Time) bool {
+	until, _ := s.GetMuteUntil()
+	return mutedUntil(until, telegramNow)
 }
 
-// mutedFromSettings reports whether the given notify settings mean the peer is
-// muted at telegramNow, the time by Telegram's clock: mute_until is a date
-// Telegram stamped. Shared by initial dialog parsing and live
-// UpdateNotifySettings.
-func mutedFromSettings(s tg.PeerNotifySettings, telegramNow time.Time) bool {
-	muteUntil, hasMute := s.GetMuteUntil()
-	if !hasMute {
-		return false
-	}
-	const mutedIndefinitely = math.MaxInt32
-	if muteUntil == mutedIndefinitely {
-		return true
-	}
-	return int64(muteUntil) > telegramNow.Unix()
+// A mute deadline is measured against Telegram's clock.
+func mutedUntil(until int, telegramNow time.Time) bool {
+	return until == math.MaxInt32 || int64(until) > telegramNow.Unix()
 }

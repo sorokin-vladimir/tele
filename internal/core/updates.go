@@ -84,7 +84,14 @@ func (o *Owner) handleEvent(evt store.Event) {
 	// (ADR 0016). The notification is still decided once, from one snapshot, and
 	// both sinks still get the same value (#192, ADR 0013).
 	o.meetChat(evt)
+	var before domain.Chat
+	if evt.Kind == store.EventReadInbox {
+		before, _ = o.state.Store().GetChat(evt.ChatID)
+	}
 	c, changed := state.Apply(o.state, evt)
+	if evt.Kind == store.EventReadInbox {
+		o.logReadMarker(evt, before, changed)
+	}
 	if !changed {
 		return
 	}
@@ -101,6 +108,21 @@ func (o *Owner) handleEvent(evt store.Event) {
 		o.notify(evt, focused)
 	}
 	o.publishIncoming(evt, focused)
+}
+
+// logReadMarker records a read marker with where its chat stood before and
+// after it. It is there to investigate #449, chats read on another device that
+// stay unread: it tells a marker that never came from one that came and moved
+// nothing. Drop it once that is settled.
+func (o *Owner) logReadMarker(evt store.Event, before domain.Chat, applied bool) {
+	after, _ := o.state.Store().GetChat(evt.ChatID)
+	o.log.Info("read marker",
+		zap.Int64("chat", evt.ChatID),
+		zap.Int("max_id", evt.ReadMaxID),
+		zap.Int("pointer_before", before.ReadInboxMaxID),
+		zap.Int("unread_before", before.UnreadCount),
+		zap.Int("unread_after", after.UnreadCount),
+		zap.Bool("applied", applied))
 }
 
 // notify decides whether evt deserves the person's attention and hands the

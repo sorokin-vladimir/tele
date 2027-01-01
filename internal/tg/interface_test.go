@@ -73,6 +73,14 @@ func (m *mockClient) GetPeerDialog(_ context.Context, peer domain.Peer) (domain.
 	return domain.Chat{ID: peer.ID, Peer: peer}, nil
 }
 
+func (m *mockClient) GetPeerDialogs(_ context.Context, peers []domain.Peer) ([]domain.Chat, error) {
+	out := make([]domain.Chat, 0, len(peers))
+	for _, p := range peers {
+		out = append(out, domain.Chat{ID: p.ID, Peer: p})
+	}
+	return out, nil
+}
+
 func (m *mockClient) SearchMessages(_ context.Context, _ *domain.Peer, _ int, _ string, _ internaltg.SearchPosition, _ int) (internaltg.FoundMessages, error) {
 	return internaltg.FoundMessages{}, nil
 }

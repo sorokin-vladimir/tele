@@ -19,6 +19,9 @@ Older releases are at <https://github.com/sorokin-vladimir/tele/releases>.
   deleted chat someone writes to again. Its first message notifies only if
   Telegram has not archived or muted the chat. A channel you join is still
   shown only after a restart (#379, #433).
+- A channel or group read on another device while tele was offline, for
+  example while the computer slept, shows as read once tele is back online,
+  instead of staying unread until the service restarted (#449).
 
 ## [2.1.10] - 2026-12-19
 

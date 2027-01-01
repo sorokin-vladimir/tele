@@ -34,6 +34,34 @@ type dialogConn struct {
 	asked []domain.Peer
 	// topicsOf is every forum whose first page of topics was read.
 	topicsOf []int64
+
+	// dialogs is what GetPeerDialogs answers for each chat it holds, batchErr
+	// what it fails with instead; batches records every call's addresses.
+	dialogs  map[int64]domain.Chat
+	batchErr error
+	batches  [][]domain.Peer
+}
+
+func (c *dialogConn) GetPeerDialogs(_ context.Context, peers []domain.Peer) ([]domain.Chat, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.batches = append(c.batches, append([]domain.Peer(nil), peers...))
+	if c.batchErr != nil {
+		return nil, c.batchErr
+	}
+	var out []domain.Chat
+	for _, p := range peers {
+		if d, ok := c.dialogs[p.ID]; ok {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
+func (c *dialogConn) batchesAsked() [][]domain.Peer {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([][]domain.Peer(nil), c.batches...)
 }
 
 func newDialogConn() *dialogConn {

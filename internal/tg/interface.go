@@ -54,6 +54,9 @@ type Client interface {
 	// chat with its counters, read pointers, mute and folder, as the dialog
 	// list would have it; one it has no dialog for is PeerNotFound (#379).
 	GetPeerDialog(ctx context.Context, peer domain.Peer) (domain.Chat, error)
+	// GetPeerDialogs asks for the dialogs of every peer in one call; a peer
+	// Telegram has no dialog for is left out of the answer (#449).
+	GetPeerDialogs(ctx context.Context, peers []domain.Peer) ([]domain.Chat, error)
 	// GetForumTopicsByID fetches the current state of named topics of a forum.
 	GetForumTopicsByID(ctx context.Context, peer domain.Peer, ids []int) (ForumTopicsPage, error)
 	// RefreshMessage re-fetches a single message to obtain fresh media file

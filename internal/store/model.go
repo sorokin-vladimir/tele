@@ -49,6 +49,10 @@ const (
 	// channel's read marker is not always among it, so the owner reads that
 	// state again itself (#449).
 	EventReconnected
+	// EventReadStateLoaded is the owner's own: a chat's read state read again
+	// after a reconnect. Event.Chat carries the dialog; only its read pointer
+	// is applied, the way a read marker would be (#449).
+	EventReadStateLoaded
 )
 
 type Event struct {

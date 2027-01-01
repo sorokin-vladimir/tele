@@ -73,6 +73,12 @@ func (o *Owner) handleEvent(evt store.Event) {
 	case store.EventDialogLoaded:
 		o.dialogLoaded(evt)
 		return
+	case store.EventReconnected:
+		o.rereadReadState()
+		return
+	case store.EventReadStateLoaded:
+		o.readStateLoaded(evt)
+		return
 	}
 
 	// Applying commits, and the owner's commit listener publishes the resulting

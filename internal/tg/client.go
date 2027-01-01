@@ -245,12 +245,7 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 	// manager's internal queue.
 	resync := &reconnectResync{
 		force: func() {
-			go func() {
-				c.log.Info("reconnected, forcing updates catch-up")
-				if err := manager.Handle(ctx, &tg.UpdatesTooLong{}); err != nil {
-					c.log.Warn("forced updates catch-up after reconnect failed", zap.Error(err))
-				}
-			}()
+			go c.catchUpAfterReconnect(ctx, manager)
 		},
 		// The login waiting to issue a QR code for want of Telegram tries again
 		// the moment the link is back (#330).

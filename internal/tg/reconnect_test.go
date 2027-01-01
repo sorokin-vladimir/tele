@@ -1,11 +1,15 @@
 package tg
 
 import (
+	"context"
 	"sync/atomic"
 	"testing"
 
 	"github.com/gotd/td/telegram"
+	"github.com/gotd/td/tg"
 	"github.com/stretchr/testify/require"
+
+	"github.com/sorokin-vladimir/tele/internal/store"
 )
 
 // The first Ready is the initial connect: updates.Manager runs its own startup
@@ -31,6 +35,33 @@ func TestReconnectResync_ForcesOnlyAfterFirstReady(t *testing.T) {
 	r.onConnectionState(telegram.ConnectionStateDisconnected)
 	r.onConnectionState(telegram.ConnectionStateReady)
 	require.Equal(t, int32(2), atomic.LoadInt32(&calls), "must resync on every subsequent reconnect")
+}
+
+// recordingManager remembers what it was handed.
+type recordingManager struct{ handled []tg.UpdatesClass }
+
+func (m *recordingManager) Handle(_ context.Context, u tg.UpdatesClass) error {
+	m.handled = append(m.handled, u)
+	return nil
+}
+
+// A catch-up after a reconnect brings what the update stream can replay, and a
+// channel's read marker is not always among it. So the owner is told the link
+// came back, to read that state again itself (#449).
+func TestCatchUpAfterReconnect_AsksForTheDifferenceAndTellsTheOwner(t *testing.T) {
+	c := testClient()
+	c.mustDeliver = make(chan store.Event, 1)
+	m := &recordingManager{}
+
+	c.catchUpAfterReconnect(context.Background(), m)
+
+	require.Equal(t, []tg.UpdatesClass{&tg.UpdatesTooLong{}}, m.handled)
+	select {
+	case evt := <-c.mustDeliver:
+		require.Equal(t, store.EventReconnected, evt.Kind)
+	default:
+		t.Fatal("the owner was not told the link came back")
+	}
 }
 
 // Whether the link is up is told on every change: up once it is ready, down

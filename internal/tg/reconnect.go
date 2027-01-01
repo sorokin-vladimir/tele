@@ -1,9 +1,14 @@
 package tg
 
 import (
+	"context"
 	"sync/atomic"
 
 	"github.com/gotd/td/telegram"
+	"github.com/gotd/td/tg"
+	"go.uber.org/zap"
+
+	"github.com/sorokin-vladimir/tele/internal/store"
 )
 
 // reconnectResync forces an updates.Manager catch-up (getDifference) on every
@@ -29,6 +34,27 @@ type reconnectResync struct {
 	// link is told whether the link is up on every change, nil when nobody
 	// listens. It must not block either.
 	link func(up bool)
+}
+
+// updatesHandler is the part of updates.Manager a reconnect needs.
+type updatesHandler interface {
+	Handle(ctx context.Context, u tg.UpdatesClass) error
+}
+
+// catchUpAfterReconnect asks for the difference, the manager's own "you are
+// too far behind" signal, and tells the owner the link came back. The
+// difference does not always carry a channel's read marker, so the owner reads
+// that state again itself (#449). Handle only queues the catch-up; the owner's
+// re-read does not depend on it having finished.
+func (c *GotdClient) catchUpAfterReconnect(ctx context.Context, m updatesHandler) {
+	c.log.Info("reconnected, forcing updates catch-up")
+	if err := m.Handle(ctx, &tg.UpdatesTooLong{}); err != nil {
+		c.log.Warn("forced updates catch-up after reconnect failed", zap.Error(err))
+	}
+	select {
+	case c.mustDeliver <- store.Event{Kind: store.EventReconnected}:
+	case <-ctx.Done():
+	}
 }
 
 // onConnectionState is wired to telegram.Options.OnConnectionState. It tells

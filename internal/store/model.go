@@ -44,6 +44,11 @@ const (
 	// of a chat first met in an update. Event.Chat is that dialog, nil when it
 	// could not be read; Event.ChatID names the chat either way (#379).
 	EventDialogLoaded
+	// EventReconnected reports that the link to Telegram came back after a
+	// drop. The catch-up then replays what the update stream can, but a
+	// channel's read marker is not always among it, so the owner reads that
+	// state again itself (#449).
+	EventReconnected
 )
 
 type Event struct {

@@ -82,6 +82,43 @@ func TestGetPeerDialog_ReadsTheChatAsTheDialogListWould(t *testing.T) {
 	assert.True(t, chat.IsMuted)
 }
 
+// After a reconnect the read state of many chats is asked for at once: every
+// address goes into one call, and each chat in the answer is read as a row of
+// the dialog list (#449).
+func TestGetPeerDialogs_AsksForEveryPeerInOneCall(t *testing.T) {
+	answer := &tg.MessagesPeerDialogs{
+		Dialogs: []tg.DialogClass{
+			&tg.Dialog{Peer: &tg.PeerChannel{ChannelID: 8}, TopMessage: 30, ReadInboxMaxID: 30},
+			&tg.Dialog{Peer: &tg.PeerChannel{ChannelID: 9}, TopMessage: 40, ReadInboxMaxID: 38, UnreadCount: 2},
+		},
+		Chats: []tg.ChatClass{
+			&tg.Channel{ID: 8, AccessHash: 80, Title: "Super", Megagroup: true, Photo: &tg.ChatPhotoEmpty{}},
+			&tg.Channel{ID: 9, AccessHash: 90, Title: "News", Broadcast: true, Photo: &tg.ChatPhotoEmpty{}},
+		},
+	}
+	c, inv := clientWithPeerDialogs(answer)
+	super := domain.Peer{ID: 8, Type: domain.PeerSuperGroup, AccessHash: 80}
+	news := domain.Peer{ID: 9, Type: domain.PeerChannel, AccessHash: 90}
+
+	chats, err := c.GetPeerDialogs(context.Background(), []domain.Peer{super, news})
+
+	require.NoError(t, err)
+	require.Len(t, inv.asked, 1)
+	assert.Equal(t, []tg.InputDialogPeerClass{
+		&tg.InputDialogPeer{Peer: &tg.InputPeerChannel{ChannelID: 8, AccessHash: 80}},
+		&tg.InputDialogPeer{Peer: &tg.InputPeerChannel{ChannelID: 9, AccessHash: 90}},
+	}, inv.asked[0].Peers)
+	byID := map[int64]domain.Chat{}
+	for _, ch := range chats {
+		byID[ch.ID] = ch
+	}
+	require.Len(t, byID, 2)
+	assert.Equal(t, 30, byID[8].ReadInboxMaxID)
+	assert.Equal(t, 0, byID[8].UnreadCount)
+	assert.Equal(t, 38, byID[9].ReadInboxMaxID)
+	assert.Equal(t, 2, byID[9].UnreadCount)
+}
+
 // An answer with no dialog for the peer says nothing about it: the caller keeps
 // what it had rather than taking an empty chat for the truth.
 func TestGetPeerDialog_NoDialogInTheAnswerIsPeerNotFound(t *testing.T) {

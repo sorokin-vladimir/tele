@@ -16,29 +16,42 @@ import (
 // list would say about it, without reading that list (#379). A peer Telegram
 // has no dialog for is PeerNotFound.
 func (c *GotdClient) GetPeerDialog(ctx context.Context, peer domain.Peer) (domain.Chat, error) {
-	api, err := c.acquireAPI()
+	chats, err := c.GetPeerDialogs(ctx, []domain.Peer{peer})
 	if err != nil {
 		return domain.Chat{}, err
 	}
-	var res *tg.MessagesPeerDialogs
-	err = WithRetry(ctx, func() error {
-		var err error
-		res, err = api.MessagesGetPeerDialogs(ctx, []tg.InputDialogPeerClass{
-			&tg.InputDialogPeer{Peer: peerToInput(peer)},
-		})
-		return err
-	})
-	if err != nil {
-		c.log.Error("fetching a dialog failed", zap.Int64("peer_id", peer.ID), zap.Error(err))
-		return domain.Chat{}, err
-	}
-	chats := c.parseDialogs(&tg.MessagesDialogs{
-		Dialogs: res.Dialogs, Messages: res.Messages, Chats: res.Chats, Users: res.Users,
-	})
 	for _, chat := range chats {
 		if chat.ID == peer.ID {
 			return chat, nil
 		}
 	}
 	return domain.Chat{}, &telerr.Error{Kind: telerr.PeerNotFound, Op: "fetch dialog"}
+}
+
+// GetPeerDialogs asks Telegram for the dialogs of every peer in one call, each
+// read as a row of the dialog list. A peer Telegram has no dialog for is left
+// out of the answer. It is how read state that the update stream lost is read
+// again without reading the whole dialog list (#449).
+func (c *GotdClient) GetPeerDialogs(ctx context.Context, peers []domain.Peer) ([]domain.Chat, error) {
+	api, err := c.acquireAPI()
+	if err != nil {
+		return nil, err
+	}
+	asked := make([]tg.InputDialogPeerClass, 0, len(peers))
+	for _, p := range peers {
+		asked = append(asked, &tg.InputDialogPeer{Peer: peerToInput(p)})
+	}
+	var res *tg.MessagesPeerDialogs
+	err = WithRetry(ctx, func() error {
+		var err error
+		res, err = api.MessagesGetPeerDialogs(ctx, asked)
+		return err
+	})
+	if err != nil {
+		c.log.Error("fetching dialogs failed", zap.Int("peers", len(peers)), zap.Error(err))
+		return nil, err
+	}
+	return c.parseDialogs(&tg.MessagesDialogs{
+		Dialogs: res.Dialogs, Messages: res.Messages, Chats: res.Chats, Users: res.Users,
+	}), nil
 }
